@@ -62,7 +62,10 @@ impl LanguageServer for SolScriptLanguageServer {
                 }),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
                 definition_provider: Some(OneOf::Left(true)),
-                document_formatting_provider: Some(OneOf::Left(true)),
+                // Formatting is disabled: format_program cannot print statements
+                // and would replace function bodies with placeholders.
+                // https://github.com/cryptuon/solscript/issues/12
+                document_formatting_provider: None,
                 ..Default::default()
             },
             server_info: Some(ServerInfo {
@@ -155,6 +158,13 @@ impl LanguageServer for SolScriptLanguageServer {
     async fn formatting(&self, params: DocumentFormattingParams) -> Result<Option<Vec<TextEdit>>> {
         let uri = &params.text_document.uri;
 
+        // Never return the lossy output of format_program (it drops function
+        // bodies). Kept behind FORMATTING_ENABLED until a real formatter exists.
+        // https://github.com/cryptuon/solscript/issues/12
+        if !FORMATTING_ENABLED {
+            return Ok(None);
+        }
+
         if let Some(doc) = self.get_document(uri) {
             // Parse and format using the AST
             if let Ok(program) = solscript_parser::parse(&doc.text) {
@@ -173,6 +183,10 @@ impl LanguageServer for SolScriptLanguageServer {
         Ok(None)
     }
 }
+
+/// Whether `textDocument/formatting` returns edits. Off until `format_program`
+/// can print statements (https://github.com/cryptuon/solscript/issues/12).
+const FORMATTING_ENABLED: bool = false;
 
 /// Format a program AST back to source code
 fn format_program(program: &solscript_ast::Program) -> String {

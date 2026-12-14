@@ -913,6 +913,18 @@ fn format_files(files: &[PathBuf], check_only: bool) -> Result<()> {
         ));
     }
 
+    // The formatter cannot print statements yet: it replaces every function
+    // and constructor body with a placeholder comment. Writing that back would
+    // delete code, so only `--check` is allowed until a real formatter lands.
+    // https://github.com/cryptuon/solscript/issues/12
+    if !check_only {
+        return Err(miette::miette!(
+            "`solscript fmt` cannot format function bodies yet and would delete them, \
+             so it will not rewrite files. Use `solscript fmt --check` for now. \
+             See https://github.com/cryptuon/solscript/issues/12"
+        ));
+    }
+
     let mut any_changes = false;
     let mut any_errors = false;
 
@@ -1568,4 +1580,43 @@ fn check_doctor() -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod fmt_tests {
+    use super::*;
+
+    const SOURCE: &str = r#"contract Counter {
+    uint64 public count;
+
+    function increment() public {
+        count += 1;
+    }
+}
+"#;
+
+    fn temp_file(name: &str) -> PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("solscript-fmt-{}-{}.sol", name, std::process::id()));
+        fs::write(&path, SOURCE).unwrap();
+        path
+    }
+
+    #[test]
+    fn fmt_refuses_to_rewrite_files() {
+        // The formatter drops function bodies (issue #12), so writing must be
+        // refused and the file left untouched.
+        let path = temp_file("write");
+        assert!(format_files(std::slice::from_ref(&path), false).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), SOURCE);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn fmt_check_does_not_modify_files() {
+        let path = temp_file("check");
+        let _ = format_files(std::slice::from_ref(&path), true);
+        assert_eq!(fs::read_to_string(&path).unwrap(), SOURCE);
+        let _ = fs::remove_file(&path);
+    }
 }
