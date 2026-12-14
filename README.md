@@ -10,15 +10,15 @@
 
 **Write Solidity. Deploy to Solana.**
 
-SolScript is a Solidity-to-Solana compiler framework: you write smart contracts in familiar Solidity syntax and compile them to **native Solana BPF programs** with full Anchor compatibility and automatic PDA derivation. It brings the largest smart-contract developer base — the millions who already write Solidity — to Solana's high-performance runtime, without a rewrite in Rust. No Rust required. No Anchor boilerplate. Just your contract logic.
+SolScript is a Solidity-to-Solana compiler: you write contracts in Solidity syntax, SolScript generates an Anchor/Rust program (deriving account structs and PDAs from your `mapping`s), and `cargo build-sbf` turns that into a native Solana program. You do not have to write the Anchor boilerplate by hand, and the generated Rust stays readable if you want to take it over.
 
-### Why this matters in 2026
+> **Status (December 2026):** pre-1.0 (`v0.1.x`). It supports a subset of Solidity, and nothing has been audited. CI checks parsing, type checking and code generation, but it does not yet build or run the generated programs on a validator ([#5](https://github.com/cryptuon/solscript/issues/5)). Generated projects still pin Anchor 0.32, which cannot target SBPFv3. Once SIMD-0500 activates, programs built for older bytecode versions can no longer be deployed or upgraded ([#2](https://github.com/cryptuon/solscript/issues/2)). Use it on localnet and devnet, not mainnet.
 
-On-chain activity is consolidating onto a handful of high-throughput chains, and Solana is one of them. But the developer talent, the audited patterns, the mental models, and the tooling ecosystem still overwhelmingly live in Solidity. Teams that want to ship on Solana today face a hard choice: rewrite everything in Rust/Anchor, or route through an EVM-emulation layer and give up native performance.
+### Why this exists
 
-Chain abstraction is the answer the market is converging on — **one language, many chains.** SolScript is the Solidity-side of that story for Solana: keep the source of truth your team already understands, and compile it to a native program that runs at full Solana speed with no interpreter in the hot path. As multi-chain becomes the default deployment posture, a single Solidity codebase that can target both EVM chains *and* Solana natively is a durable engineering advantage.
+Many smart-contract developers, audit patterns and tools are built around Solidity. A team that wants to ship on Solana usually rewrites in Rust/Anchor or runs an EVM on top of Solana. SolScript tries a third option: keep Solidity as the source language and compile it to an ordinary Anchor program, with no interpreter at runtime.
 
-See the [**ROADMAP**](ROADMAP.md) for where this is going and the cheapest path to a production-grade compiler.
+See the [**ROADMAP**](ROADMAP.md) for what is planned and what a production-grade compiler would need.
 
 ```solidity
 contract Token {
@@ -32,7 +32,7 @@ contract Token {
 }
 ```
 
-This compiles to a fully functional Solana program with automatic PDA derivation, account validation, and Anchor compatibility.
+SolScript turns this into an Anchor program: `balanceOf` becomes a PDA per address, and it generates the account structs and constraints.
 
 ## Why SolScript?
 
@@ -46,18 +46,18 @@ This compiles to a fully functional Solana program with automatic PDA derivation
 
 ### How SolScript compares
 
-There are three honest ways to run Solidity-style logic on Solana. Here is where SolScript sits, without spin:
+These are the main ways to run Solidity-style logic on Solana, as of December 2026:
 
 | Approach | What it is | Runtime cost on Solana | Language coverage | Eject / audit story |
 |----------|------------|------------------------|-------------------|---------------------|
 | **SolScript** | Solidity → **native** Anchor/BPF at compile time | Native — no interpreter in the hot path | Growing subset of Solidity (see [Limitations](#current-limitations)) | Emits standard Anchor/Rust you can read, audit, and maintain by hand |
-| [Neon EVM](https://neonevm.org/) | A full EVM deployed *as* a Solana program | Interpreter overhead — you run inside an emulated EVM | Near-complete EVM/Solidity compatibility | You depend on the Neon runtime; no native Solana program to hand off |
-| [Solang](https://solang.readthedocs.io/) | Solidity front-end compiling to Solana via LLVM | Native BPF | Broad Solidity, its own Solana account model | Emits BPF/IDL; less Anchor-idiomatic output |
+| [Neon EVM](https://neonevm.org/) | A full EVM deployed *as* a Solana program | Interpreter overhead — you run inside an emulated EVM | Near-complete EVM/Solidity compatibility | Winding down: the Neon team says active development ended on 1 October 2026 and asks users to withdraw by 31 December 2026 |
+| [Solang](https://github.com/hyperledger-solang/solang) | Solidity front-end compiling via LLVM | Native BPF | Broad Solidity 0.8 coverage, its own Solana account model | Emits BPF/IDL rather than Anchor source. Listed as archived by LF Decentralized Trust; development continues as a lab, and the v0.4.0 release (September 2026) focuses on Soroban/Stellar |
 | Rewrite in Rust/Anchor | Hand-port every contract | Native — hand-tuned | 100% (you write it) | Full control, but full cost — new language, new audits, new bugs |
 
-**When to reach for SolScript:** you have Solidity source (or a Solidity-fluent team) and you want *native* Solana programs that look like idiomatic Anchor code your auditors can read — not an emulated EVM, and not a from-scratch Rust rewrite. If you need 100% Solidity coverage *today* and can accept interpreter overhead, Neon is the pragmatic bridge. If you want maximum control and have Rust engineers to spare, a hand rewrite still wins on tuning.
+**When SolScript fits:** you have Solidity source (or a Solidity-fluent team), you want native Solana programs as readable Anchor code, and you can live with a subset of Solidity and a pre-1.0 compiler. If you need production readiness today, a hand-written Anchor program is still the safe choice.
 
-### Before: Raw Anchor (70+ lines)
+### Before: hand-written Anchor (abridged)
 
 ```rust
 use anchor_lang::prelude::*;
@@ -90,7 +90,7 @@ pub struct Transfer<'info> {
 // ... plus error definitions, events, account structs
 ```
 
-### After: SolScript (12 lines)
+### After: SolScript
 
 ```solidity
 contract Token {
@@ -110,21 +110,23 @@ contract Token {
 ## Quick Start
 
 ```bash
-# Install
-cargo install --git https://github.com/cryptuon/solscript solscript-cli
+# Install (needs Rust 1.85+; building programs also needs the Solana CLI and Anchor)
+cargo install solscript-cli
 
-# Create a project
-solscript new my-token
+# Create a project from a template
+solscript new my-token --template token
 cd my-token
 
-# Build and deploy
-solscript build-bpf
-solana program deploy target/deploy/my_token.so
+# Generate the Anchor project and build it with cargo build-sbf
+solscript build-bpf src/main.sol
+
+# Deploy to a local validator (solana-test-validator) or devnet
+solana program deploy target/deploy/solscript_program.so --url localhost
 ```
 
 ## What You Can Build
 
-SolScript supports the contract patterns you need for real DeFi and NFT applications:
+The snippets below show the kind of contract SolScript is aimed at. See [Examples](#examples) for full sources and [Current Limitations](#current-limitations) for what does not compile yet.
 
 ### Tokens & DeFi
 
@@ -192,6 +194,8 @@ contract Governed {
 
 ## Features
 
+"Supported" means the parser, type checker and Anchor code generator handle the construct, and unit tests cover the generated code. On-chain behaviour is not yet tested in CI ([#5](https://github.com/cryptuon/solscript/issues/5)), and a full coverage matrix is tracked in [#6](https://github.com/cryptuon/solscript/issues/6).
+
 | Feature | Status |
 |---------|--------|
 | State variables (primitives, structs, arrays) | Supported |
@@ -216,11 +220,12 @@ Generates Rust/Anchor code, then compiles with `cargo build-sbf`. Full Anchor ec
 solscript build-bpf contract.sol
 ```
 
-### Direct LLVM Mode
+### Direct LLVM Mode (experimental, do not deploy)
 
-Compiles directly to BPF bytecode via LLVM. Faster iteration, smaller output.
+Compiles straight to BPF bytecode through LLVM, without generating Anchor. This mode is a prototype. `msg.sender`, `block.timestamp` and `block.number` currently compile to constants, `++`/`--` do not write back, and the output targets generic `bpfel` rather than Solana SBPF ([#4](https://github.com/cryptuon/solscript/issues/4)). It is only built when you enable the `llvm` cargo feature.
 
 ```bash
+cargo install solscript-cli --features solscript-bpf/llvm   # or build from source with --features
 solscript build-bpf --llvm contract.sol
 ```
 
@@ -244,7 +249,7 @@ solscript build-bpf <file>      # Compile to deployable .so
 solscript build-bpf --llvm      # Direct LLVM compilation
 solscript check <file>          # Type check (fast feedback)
 solscript test                  # Run tests
-solscript fmt <file>            # Format code
+solscript fmt --check <file>    # Check formatting (rewriting is disabled, see #12)
 solscript lsp                   # Start language server
 ```
 
@@ -256,6 +261,7 @@ solscript lsp                   # Start language server
 - Autocomplete
 - Inline error diagnostics
 - Hover documentation
+- Document formatting is turned off until the formatter can print function bodies ([#12](https://github.com/cryptuon/solscript/issues/12))
 
 ```bash
 cd vscode-extension && npm install && npm run package
@@ -328,23 +334,26 @@ code --install-extension solscript-*.vsix
 
 | Limitation | Notes |
 |------------|-------|
-| No `msg.value` for incoming SOL | Use wrapped SOL or explicit transfer |
-| No Token 2022 | Coming in v0.4 |
+| No `msg.value` for incoming SOL | Use wrapped SOL or an explicit transfer. Today `msg.value` compiles to `0` instead of failing ([#3](https://github.com/cryptuon/solscript/issues/3)) |
+| Generated projects pin Anchor 0.32 | Anchor 0.32 cannot build SBPFv3, which SIMD-0500 will require for new deployments and upgrades ([#2](https://github.com/cryptuon/solscript/issues/2)) |
+| Not every Solidity construct compiles | Tuples, `new`, and conditional expressions return "unsupported feature" errors |
+| No Token 2022 | Planned |
 | Modifiers are inlined | Keep modifiers small |
+| `--llvm` mode is a prototype | See [Direct LLVM Mode](#direct-llvm-mode-experimental-do-not-deploy) |
 
 ## FAQ
 
 ### Is SolScript production-ready?
 
-Not yet — it is an actively developed compiler at `v0.1.x`. The core pipeline (parse → typecheck → Anchor/BPF codegen) works end to end and compiles the [example contracts](#examples) to deployable Solana programs, but the Solidity language coverage is a growing subset, not the full spec. Treat it as pre-1.0: excellent for prototyping, new projects, and evaluating the workflow; not yet for porting an unaudited mainnet protocol untouched. Track progress in the [ROADMAP](ROADMAP.md).
+No. It is a pre-1.0 compiler at `v0.1.x`, and nothing has been audited. The pipeline (parse → typecheck → Anchor codegen → `cargo build-sbf`) runs end to end, but CI only checks the first three steps. Language coverage is a subset of Solidity, and generated projects need an Anchor upgrade before they can target SBPFv3 ([#2](https://github.com/cryptuon/solscript/issues/2)). Use it for prototyping and evaluation on localnet or devnet. Track progress in the [ROADMAP](ROADMAP.md).
 
 ### How is this different from Neon EVM?
 
-Neon EVM runs a full EVM *inside* a Solana program — your contract executes in an emulated environment, which means broad compatibility but interpreter overhead. SolScript compiles your Solidity to a **native** Solana BPF program at build time, so there is no EVM in the hot path. The trade is coverage-for-speed: Neon supports more of Solidity today; SolScript gives you a native, Anchor-idiomatic program you own. See the [comparison table](#how-solscript-compares).
+Neon EVM runs a full EVM *inside* a Solana program, so your contract executes in an emulated environment. SolScript compiles your Solidity to a native Solana program at build time. Note that the Neon team has announced that active development ended on 1 October 2026 and asks users to withdraw by 31 December 2026 ([neonevm.org](https://www.neonevm.org/)). See the [comparison table](#how-solscript-compares).
 
 ### How is this different from Solang?
 
-Both compile Solidity to native BPF. SolScript is built to emit **idiomatic Anchor/Rust** you can read, audit, and eject to — and it derives Anchor accounts and PDAs automatically from your contract's type system. Solang targets its own Solana account model via LLVM and is more mature on raw language coverage. If Anchor compatibility and human-readable, hand-off-able output matter to you, that is SolScript's lane.
+Both compile Solidity to native Solana programs. SolScript emits Anchor/Rust source that you can read and take over, and it derives Anchor accounts and PDAs from your contract's types. Solang compiles through LLVM with its own Solana account model and covers much more of Solidity. LF Decentralized Trust now lists Solang as archived; development continues as a lab, and its recent releases focus on Soroban.
 
 ### Do I have to rewrite my Solidity contracts?
 
@@ -356,16 +365,11 @@ Yes. SolScript's default mode emits standard Anchor/Rust source. You can read it
 
 ### Which chains does SolScript target?
 
-Solana today. The broader thesis is chain abstraction — one Solidity codebase, many high-performance targets — but SolScript itself compiles Solidity to native Solana programs. It pairs naturally with EVM toolchains: keep your Solidity, deploy the EVM build to EVM chains and the SolScript build to Solana.
+Solana only. Because the input is Solidity syntax, you can keep one codebase for EVM chains (built with `solc`) and Solana (built with SolScript). Expect Solana-specific changes to that source, though, because the account model is different.
 
 ## Contributing
 
-We welcome contributions. Priority areas:
-
-1. Parser grammar extensions
-2. Token 2022 CPI generation
-3. Integration tests
-4. Documentation improvements
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md), then pick an issue labelled [`good first issue`](https://github.com/cryptuon/solscript/labels/good%20first%20issue) or [`help wanted`](https://github.com/cryptuon/solscript/labels/help%20wanted). All open work is on the [roadmap board](https://github.com/orgs/cryptuon/projects/1). Questions go in [Discussions](https://github.com/cryptuon/solscript/discussions).
 
 See [docs/](docs/) for internal development documentation.
 
@@ -375,7 +379,7 @@ MIT License - see [LICENSE](LICENSE)
 
 ---
 
-**SolScript**: Solidity syntax. Solana performance. Ship faster.
+**SolScript**: Solidity syntax, native Solana programs.
 
 ---
 

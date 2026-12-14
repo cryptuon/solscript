@@ -1,6 +1,6 @@
 # SolScript Roadmap
 
-SolScript is a Solidity-to-Solana compiler framework: write contracts in familiar Solidity syntax and compile them to **native Solana BPF programs** with full Anchor compatibility and automatic PDA derivation. This document is the public, product-level roadmap — where SolScript is going and, concretely, the cheapest path to a production-grade compiler. For the granular per-crate implementation checklist, see [`docs/roadmap.md`](docs/roadmap.md).
+SolScript is a Solidity-to-Solana compiler framework: write contracts in familiar Solidity syntax and compile them, through generated Anchor/Rust code, to **native Solana programs** with automatic PDA derivation. This document is the public, product-level roadmap — where SolScript is going and, concretely, the cheapest path to a production-grade compiler. For the granular per-crate implementation checklist, see [`docs/roadmap.md`](docs/roadmap.md).
 
 > **Related:** [Site](https://solscript.cryptuon.com/) · [Docs](https://docs.cryptuon.com/solscript/) · [crates.io](https://crates.io/crates/solscript-cli) · [README](README.md)
 
@@ -52,16 +52,18 @@ Meeting these gates — not merely getting *a* program onto mainnet — is what 
 
 ## Milestones
 
-Status reflects the compiler as of `v0.1.x`. The core pipeline (parse → typecheck → Anchor/BPF codegen) is working end-to-end; the near-term work is coverage, conformance, and distribution.
+Status reflects the compiler as of `v0.1.x` (reviewed December 2026). The core pipeline (parse → typecheck → Anchor codegen → `cargo build-sbf`) runs end to end, but CI does not yet build or execute the generated programs. The most urgent work is the toolchain upgrade for SBPFv3, followed by conformance and coverage. Open work is tracked on the [roadmap board](https://github.com/orgs/cryptuon/projects/1).
 
 ### Now — v0.1.x → v0.2 · Foundation & distribution
 
 - [x] End-to-end pipeline: Solidity source → typed AST → Anchor/Rust codegen → deployable `.so`
 - [x] Automatic PDA derivation from `mapping` types
-- [x] Direct LLVM BPF compilation mode
+- [ ] Direct LLVM BPF compilation mode (prototype only: several builtins compile to constants, see [#4](https://github.com/cryptuon/solscript/issues/4))
 - [x] Basic language server (LSP) + VS Code extension
-- [x] Working example contracts (token, escrow, voting, NFT, staking, AMM)
-- [ ] **Publish `solscript-cli` to crates.io** (cheapest-path item #1)
+- [x] Example contracts (token, escrow, voting, NFT, staking, AMM). The NFT example relies on `msg.value`, which does not work yet ([#3](https://github.com/cryptuon/solscript/issues/3))
+- [x] **Publish `solscript-cli` to crates.io** (0.1.1 is published; release automation is still manual, see [#11](https://github.com/cryptuon/solscript/issues/11))
+- [ ] **Move generated projects to Anchor 1.x and build SBPFv3** before SIMD-0500 activates ([#2](https://github.com/cryptuon/solscript/issues/2))
+- [ ] End-to-end CI: build examples with `cargo build-sbf` and run one on `solana-test-validator` ([#5](https://github.com/cryptuon/solscript/issues/5))
 - [ ] npm wrapper for JS/TS teams
 - [ ] Release automation + semver policy documented
 - [ ] First public **Solidity language-feature coverage matrix**
