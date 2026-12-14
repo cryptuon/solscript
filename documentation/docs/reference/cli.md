@@ -113,7 +113,7 @@ solscript build-bpf <FILE> [OPTIONS]
    solscript build-bpf token.sol -o ./deploy
    ```
 
-2. **Direct LLVM Mode:** Compiles directly to BPF via LLVM (faster, requires LLVM 18)
+2. **Direct LLVM Mode (experimental prototype, do not deploy):** Compiles directly to BPF via LLVM. Requires LLVM 18 and the `llvm` cargo feature. Several builtins (`msg.sender`, `block.timestamp`) currently compile to constants ([#4](https://github.com/cryptuon/solscript/issues/4)).
    ```bash
    solscript build-bpf --llvm token.sol -o ./deploy
    ```
@@ -123,7 +123,7 @@ solscript build-bpf <FILE> [OPTIONS]
 # Standard compilation via Anchor
 solscript build-bpf token.sol -o ./deploy --opt-level 3
 
-# Direct LLVM compilation (faster)
+# Direct LLVM compilation (experimental)
 solscript build-bpf --llvm counter.sol -o ./deploy
 
 # Keep intermediate files for debugging

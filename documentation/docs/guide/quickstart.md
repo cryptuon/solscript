@@ -155,12 +155,12 @@ output/
 solscript build-bpf src/main.sol
 ```
 
-**Via Direct LLVM (faster, requires LLVM 18):**
+**Via direct LLVM (experimental prototype, do not deploy; requires LLVM 18 and the `llvm` feature):**
 ```bash
 solscript build-bpf --llvm src/main.sol
 ```
 
-This compiles to a deployable Solana program (.so file).
+The Anchor path produces a Solana program (`.so` file) that you can deploy to a local validator or devnet. The LLVM path is a prototype: several builtins such as `msg.sender` compile to constants ([#4](https://github.com/cryptuon/solscript/issues/4)).
 
 ## Development Workflow
 
@@ -175,8 +175,10 @@ solscript watch src/main.sol
 ### Format Code
 
 ```bash
-solscript fmt src/main.sol
+solscript fmt --check src/main.sol
 ```
+
+Only `--check` works for now. The formatter cannot print function bodies yet, so rewriting files is disabled ([#12](https://github.com/cryptuon/solscript/issues/12)).
 
 ### Run Tests
 
@@ -235,11 +237,11 @@ solscript deploy src/main.sol --cluster devnet
 | `solscript check <file>` | Type check only |
 | `solscript build <file>` | Generate Anchor code |
 | `solscript build-bpf <file>` | Compile to BPF (via Anchor) |
-| `solscript build-bpf --llvm <file>` | Compile to BPF (direct LLVM) |
+| `solscript build-bpf --llvm <file>` | Compile to BPF via direct LLVM (experimental prototype) |
 | `solscript test <file>` | Run tests |
 | `solscript deploy <file>` | Deploy to cluster |
 | `solscript watch <file>` | Watch and rebuild |
-| `solscript fmt <file>` | Format code |
+| `solscript fmt --check <file>` | Check formatting (rewriting disabled, #12) |
 | `solscript doctor` | Check environment |
 | `solscript lsp` | Start Language Server |
 
