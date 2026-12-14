@@ -157,7 +157,8 @@ fn compile_via_anchor(
         if !build_bpf_available {
             return Err(BpfError::ToolNotFound(
                 "cargo build-sbf (or cargo build-bpf) not found. \
-                 Install with: cargo install solana-cli"
+                 Install the Solana CLI with: \
+                 sh -c \"$(curl -sSfL https://release.anza.xyz/stable/install)\""
                     .to_string(),
             ));
         }

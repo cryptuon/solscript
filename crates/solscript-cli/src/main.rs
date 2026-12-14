@@ -1559,7 +1559,7 @@ fn check_doctor() -> Result<()> {
         println!("✗ Missing required tools");
         println!();
         println!("To install the Solana CLI:");
-        println!("  sh -c \"$(curl -sSfL https://release.solana.com/stable/install)\"");
+        println!("  sh -c \"$(curl -sSfL https://release.anza.xyz/stable/install)\"");
         println!();
         println!("To install Anchor:");
         println!("  cargo install --git https://github.com/coral-xyz/anchor avm --locked");

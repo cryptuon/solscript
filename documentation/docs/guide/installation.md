@@ -77,7 +77,7 @@ SolScript Build Environment
 ### Solana CLI
 
 ```bash
-sh -c "$(curl -sSfL https://release.solana.com/stable/install)"
+sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
 ```
 
 Add to your PATH:
