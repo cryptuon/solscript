@@ -1325,4 +1325,32 @@ mod tests {
             "CPI invoke should be generated"
         );
     }
+
+    #[test]
+    fn test_block_number_maps_to_slot() {
+        // `block.number` is documented as the current Solana slot, so it must
+        // not be lowered to the unix timestamp.
+        let source = r#"
+            contract SlotReader {
+                uint64 public lastSlot;
+                uint64 public lastTime;
+
+                function record() public {
+                    lastSlot = block.number;
+                    lastTime = block.timestamp;
+                }
+            }
+        "#;
+
+        let result = parse_and_generate(source).unwrap();
+
+        assert!(
+            result.lib_rs.contains("Clock::get()?.slot"),
+            "block.number should read the Clock sysvar slot"
+        );
+        assert!(
+            result.lib_rs.contains("Clock::get()?.unix_timestamp"),
+            "block.timestamp should still read the unix timestamp"
+        );
+    }
 }

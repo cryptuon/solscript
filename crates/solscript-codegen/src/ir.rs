@@ -1624,7 +1624,7 @@ fn lower_expr(
                     ("msg", "sender") => return Ok(Expression::MsgSender),
                     ("msg", "value") => return Ok(Expression::MsgValue),
                     ("block", "timestamp") => return Ok(Expression::BlockTimestamp),
-                    ("block", "number") => return Ok(Expression::BlockTimestamp), // Solana uses slots
+                    ("block", "number") => return Ok(Expression::ClockSlot), // Solana uses slots
                     // Solana Clock sysvar fields
                     ("clock", "timestamp") => return Ok(Expression::ClockUnixTimestamp),
                     ("clock", "unix_timestamp") => return Ok(Expression::ClockUnixTimestamp),
