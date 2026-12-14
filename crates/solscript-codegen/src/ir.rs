@@ -930,10 +930,8 @@ fn body_contains_selfdestruct(stmts: &[Statement]) -> bool {
                     return true;
                 }
             }
-            Statement::For { body, .. } => {
-                if body_contains_selfdestruct(body) {
-                    return true;
-                }
+            Statement::For { body, .. } if body_contains_selfdestruct(body) => {
+                return true;
             }
             _ => {}
         }

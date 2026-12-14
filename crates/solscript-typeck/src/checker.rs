@@ -1530,11 +1530,9 @@ impl TypeChecker {
                     }
                 }
                 // Solana Clock sysvar methods
-                "clock" => {
-                    if method_name.as_str() == "get" {
-                        // clock.get() returns a Clock-like type (for now just return the type itself)
-                        return Type::Named(NamedType::new(SmolStr::from("clock")));
-                    }
+                "clock" if method_name.as_str() == "get" => {
+                    // clock.get() returns a Clock-like type (for now just return the type itself)
+                    return Type::Named(NamedType::new(SmolStr::from("clock")));
                 }
                 _ => {}
             }
