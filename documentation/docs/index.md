@@ -149,7 +149,7 @@ solscript build-bpf src/main.sol
 
 - [GitHub](https://github.com/cryptuon/solscript) - Source code and issues
 - [Discord](#) - Community chat
-- [Twitter](https://twitter.com/solscript) - Updates and announcements
+- [X](https://x.com/cryptuon) - Updates and announcements
 
 ## License
 

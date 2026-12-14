@@ -373,6 +373,15 @@ Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [AG
 
 See [docs/](docs/) for internal development documentation.
 
+## Contributors
+
+Thanks to everyone who has contributed. Pick an issue labelled [`good first issue`](https://github.com/cryptuon/solscript/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
+or browse the [roadmap board](https://github.com/orgs/cryptuon/projects/1) to join them.
+
+[![Contributors](https://contrib.rocks/image?repo=cryptuon/solscript)](https://github.com/cryptuon/solscript/graphs/contributors)
+
+See the [org-wide contributors wall](https://github.com/cryptuon/.github/blob/main/CONTRIBUTORS.md).
+
 ## License
 
 MIT License - see [LICENSE](LICENSE)

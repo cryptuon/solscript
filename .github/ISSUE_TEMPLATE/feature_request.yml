@@ -1,0 +1,22 @@
+name: Feature request or unsupported Solidity construct
+description: Ask for a Solidity feature, a Solana integration or a tooling improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want to do
+      description: The use case, and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: A short Solidity snippet that should compile, or the command you would like to run.
+      render: solidity
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: How you would expect it to map to Anchor/Solana, and any alternatives you considered.

@@ -1,0 +1,31 @@
+name: Bug report
+description: The compiler, CLI, language server or VS Code extension did something wrong.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead. If the generated Rust is wrong, paste the relevant part.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Minimal SolScript source
+      description: The smallest contract that shows the problem.
+      render: solidity
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: solscript build contract.sol
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Output of `solscript --version` and `solscript doctor` (OS, Rust, Solana CLI, Anchor).
+    validations:
+      required: true

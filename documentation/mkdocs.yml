@@ -67,8 +67,8 @@ extra:
     - icon: material/rocket-launch
       link: https://www.cryptuon.com
       name: Cryptuon Research
-    - icon: fontawesome/brands/twitter
-      link: https://twitter.com/solscript
+    - icon: fontawesome/brands/x-twitter
+      link: https://x.com/cryptuon
 
 nav:
   - Home: index.md
