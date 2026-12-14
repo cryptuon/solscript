@@ -13,6 +13,8 @@
 SolScript is a Solidity-to-Solana compiler: you write contracts in Solidity syntax, SolScript generates an Anchor/Rust program (deriving account structs and PDAs from your `mapping`s), and `cargo build-sbf` turns that into a native Solana program. You do not have to write the Anchor boilerplate by hand, and the generated Rust stays readable if you want to take it over.
 
 > **Status (December 2026):** pre-1.0 (`v0.1.x`). It supports a subset of Solidity, and nothing has been audited. CI checks parsing, type checking and code generation, but it does not yet build or run the generated programs on a validator ([#5](https://github.com/cryptuon/solscript/issues/5)). Generated projects still pin Anchor 0.32, which cannot target SBPFv3. Once SIMD-0500 activates, programs built for older bytecode versions can no longer be deployed or upgraded ([#2](https://github.com/cryptuon/solscript/issues/2)). Use it on localnet and devnet, not mainnet.
+>
+> **Token:** none. This project has no token, and none is planned. The token and staking examples are for your own contracts.
 
 ### Why this exists
 
