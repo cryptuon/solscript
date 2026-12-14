@@ -1,6 +1,6 @@
 [package]
 name = "solscript-cli"
-description = "CLI for SolScript - compile Solidity-style contracts to Solana"
+description = "Solidity-to-Solana compiler in Rust: turns Solidity contracts into Anchor programs, with an LSP and VS Code extension."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
