@@ -2,37 +2,35 @@
 
 ## Reporting a vulnerability
 
-If you believe you've found a security vulnerability, please report it privately to **me@dipankar.name** rather than opening a public issue. Expect an initial acknowledgement within 48 hours.
+Please do **not** open a public issue for security problems.
 
-When reporting, please include:
+1. **Preferred:** use GitHub private vulnerability reporting. Open the repository's **Security** tab and click **Report a vulnerability** (https://github.com/cryptuon/solscript/security/advisories/new).
+2. **Fallback:** email **contact@cryptuon.com** with "SECURITY: solscript" in the subject.
 
-- A description of the vulnerability and its potential impact
-- Steps to reproduce, or a proof-of-concept where possible
-- The affected version (or commit) of the project
-- Any mitigations or workarounds you've identified
+We aim to acknowledge reports within 3 working days.
+
+Please include:
+
+- A description of the issue and its impact
+- A minimal Solidity input and the generated Rust/Anchor output, or other steps to reproduce
+- The SolScript version or commit, and your Solana/Anchor toolchain versions
+- Any mitigation you have identified
+
+## What is in scope
+
+SolScript is a compiler, so the most serious bugs are ones where **valid-looking source compiles into a program that behaves differently from what the source says**. Examples: missing signer or owner checks, wrong PDA seeds or constraints, arithmetic that silently wraps, and builtins that compile to constants. Please report these privately even if they look like "just" codegen bugs.
+
+Also in scope: the CLI, the language server, the VS Code extension and the playground backend in this repository.
+
+Out of scope:
+
+- Vulnerabilities in third-party dependencies (Anchor, Solana crates, LLVM); report those upstream first
+- Problems that need physical access to a machine or a misconfigured deployment
+
+## Status
+
+SolScript is pre-1.0 and has not been audited. Do not use generated programs to hold real value on mainnet. Fixes go to `main` and the next release; older versions are not patched.
 
 ## Coordinated disclosure
 
-We'll work with you to understand the issue, assess severity, and prepare a fix. We ask that you:
-
-- Give a reasonable window for a fix to land before any public disclosure
-- Avoid testing against shared infrastructure, third-party services, or other users' data
-- Don't use the vulnerability beyond what's needed to demonstrate it
-
-Once a fix is shipped, we're happy to credit the reporter in release notes unless they prefer to remain anonymous.
-
-## Scope
-
-This policy covers the source code in this repository. It does not cover:
-
-- Third-party dependencies (please report those upstream first)
-- Issues in user infrastructure caused by misconfiguration
-- Vulnerabilities that require physical access to the system
-
-## Supported versions
-
-This project is under active development. Security fixes are typically applied to the `main` branch and the most recent tagged release. Older versions may not receive backports unless specifically requested.
-
-## Out-of-scope research
-
-We don't operate a bug bounty program. Reports are appreciated, and credit is given for valid findings, but we don't offer monetary rewards at this time.
+We will work with you on a fix and a disclosure date, and credit you in the advisory unless you prefer otherwise. Please give us reasonable time to ship a fix before publishing, and test only against local validators or devnet, never against other people's programs or funds. There is no bug bounty.

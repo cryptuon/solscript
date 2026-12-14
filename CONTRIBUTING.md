@@ -1,6 +1,27 @@
 # Contributing
 
-Thanks for your interest in contributing. This project is part of an active development portfolio; APIs and behavior may change between releases. Issues and PRs are welcome.
+Thanks for your interest in contributing. SolScript is a pre-1.0 compiler from Cryptuon Research. APIs and behaviour may change between releases. Issues and PRs are welcome.
+
+## Pick an issue
+
+- Browse the [roadmap board](https://github.com/orgs/cryptuon/projects/1) or the issue labels:
+  [`good first issue`](https://github.com/cryptuon/solscript/labels/good%20first%20issue) (small and well defined),
+  [`help wanted`](https://github.com/cryptuon/solscript/labels/help%20wanted) (maintainers would welcome a PR), and
+  [`agent-ready`](https://github.com/cryptuon/solscript/labels/agent-ready) (scoped with file pointers and acceptance criteria).
+- Comment on the issue to claim it before you start, so two people don't do the same work. If you go quiet for two weeks, the issue is open to others again.
+- Open one PR per issue and link it with `Fixes #N`.
+- The org-wide guide is at https://github.com/cryptuon/.github/blob/main/CONTRIBUTING.md. [AGENTS.md](AGENTS.md) has the exact commands CI runs and the repo layout.
+
+## Development setup
+
+```sh
+rustup toolchain install stable          # MSRV is 1.85
+cargo fmt --all -- --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --all --locked
+```
+
+To build generated programs into `.so` files you also need the Solana CLI (`sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"`) and Anchor. Use `solana-test-validator` or devnet only. Never use a funded keypair in tests or examples.
 
 ## Reporting issues
 
@@ -27,7 +48,7 @@ Smaller, well-described PRs are merged faster than large multi-purpose ones.
 ## Code style
 
 - Match the existing style in the file you're editing.
-- If the repo has a formatter or linter configured (`rustfmt`, `black`, `prettier`, etc.), run it before pushing.
+- Run `cargo fmt --all` and `cargo clippy --all-targets -- -D warnings` before pushing.
 - Add type annotations where the language supports them.
 - Avoid drive-by reformatting unrelated code in the same PR.
 
@@ -43,25 +64,22 @@ Smaller, well-described PRs are merged faster than large multi-purpose ones.
 
 ## Areas that need help
 
-- Documentation polish and missing examples
-- Test coverage on edge cases
-- Platform-specific bug reports
-- Real-world usage notes
+- Moving generated projects to Anchor 1.x and SBPFv3 ([#2](https://github.com/cryptuon/solscript/issues/2))
+- End-to-end tests that build and run generated programs ([#5](https://github.com/cryptuon/solscript/issues/5))
+- A conformance corpus and coverage matrix ([#6](https://github.com/cryptuon/solscript/issues/6))
+- Documentation and examples
 
 ## Code of conduct
 
-- Be respectful and constructive.
-- Focus on technical merit.
-- Help others learn and improve.
-- Don't tolerate harassment.
+This project follows the [Cryptuon code of conduct](https://github.com/cryptuon/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## Questions
 
-Open an issue tagged `question` if you're unsure about:
+Ask in [Discussions (Q&A)](https://github.com/cryptuon/solscript/discussions) if you're unsure about:
 
 - Whether a contribution is in scope
 - How to set up the development environment
 - Architecture or design decisions
 - Whether a feature is planned
 
-Reaching the maintainer privately: **me@dipankar.name**.
+Reaching the maintainers privately: **contact@cryptuon.com**. For security issues, see [SECURITY.md](SECURITY.md).
