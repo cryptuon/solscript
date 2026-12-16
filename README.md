@@ -270,6 +270,17 @@ cd vscode-extension && npm install && npm run package
 code --install-extension solscript-*.vsix
 ```
 
+## Coding Agents (Claude Code, Codex)
+
+The repository is also a Claude Code and Codex plugin. Its skills teach an agent the SolScript syntax, what compiles today and what doesn't, and how to review the generated Anchor code. It never deploys, signs or handles keys:
+
+```bash
+claude plugin marketplace add cryptuon/solscript && claude plugin install solscript@solscript
+codex plugin marketplace add cryptuon/solscript && codex plugin add solscript@solscript
+```
+
+You get the `solscript-write` and `solscript-review` skills, plus `/solscript:doctor` (checks your setup without side effects) and `/solscript:port` (port a Solidity contract). Setup for Cursor, Gemini CLI and VS Code is in [Coding agents](documentation/docs/ide/agent-harnesses.md); [`llms.txt`](llms.txt) is the index for agents.
+
 ## Examples
 
 | Example | Description |
