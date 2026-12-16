@@ -2,6 +2,8 @@
 
 Notes for coding agents (and humans) working on SolScript. SolScript is a Rust compiler that turns Solidity-syntax contracts into Anchor programs for Solana.
 
+This file is for changing SolScript. If you are an agent *using* SolScript to write or port a contract, read the skills in [`skills/`](skills/) (`solscript-write`, `solscript-review`) and [Coding agents](documentation/docs/ide/agent-harnesses.md) instead.
+
 ## Commands
 
 These are the commands `.github/workflows/ci.yml` runs. Clippy uses `-D warnings`, so any warning fails CI.
@@ -37,6 +39,8 @@ cargo test -p solscript-bpf --features llvm
 - `crates/solscript-cli`: the `solscript` binary (`src/main.rs`), project templates (`templates/`) and package management.
 - `crates/solscript-lsp`: language server (tower-lsp).
 - `examples/`: sample contracts. `vscode-extension/`: VS Code client (npm). `playground/`: web playground (separate Cargo workspace, excluded from the root workspace).
+- `.claude-plugin/`, `skills/`, `commands/`: the Claude Code plugin and its marketplace entry, also read by Codex. The skills are for agents *using* SolScript. When you fix a compiler issue that a skill lists as a pitfall (for example #18, #22, #51), update `skills/solscript-write/SKILL.md` and `skills/solscript-review/SKILL.md` in the same PR. Check them with `claude plugin validate .`. There is no `.mcp.json`: SolScript has no MCP server yet.
+- `llms.txt`: the short agent-facing index of the docs.
 - `documentation/`: the MkDocs site published at https://docs.cryptuon.com/solscript/. `docs/`: internal design notes.
 
 ## Conventions

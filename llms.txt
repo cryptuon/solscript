@@ -1,0 +1,45 @@
+# SolScript
+
+> SolScript is a Solidity-to-Solana compiler written in Rust: you write contracts in a subset of Solidity syntax, and it generates a readable Anchor/Rust program (mappings become PDAs), which `cargo build-sbf` or `anchor build` turns into a Solana program. It is pre-1.0 (v0.1.x) and unaudited; generated projects pin Anchor 0.32. Use it on localnet and devnet, not mainnet.
+
+## Rules for agents using SolScript
+
+- Verify with the compiler, not from Solidity knowledge: `solscript codegen file.sol` parses, type-checks and generates without writing files. `solscript check` only parses (issue #51).
+- After `solscript build file.sol -o out`, run `cargo check` in `out/programs/solscript_program`: generated Rust can fail to compile even when codegen succeeds (integer literals are `u128`, issue #22).
+- Never write `x++`/`x--` (compiles to negation, #18), `a ** b` (compiles to `a * b`, #17) or `msg.value` (compiles to 0, #3). Overflow wraps (#19); add explicit checks.
+- `if`/`while`/`for` bodies need braces (#57). No `pragma`, `import`, tuples or multiple returns, ternaries, literal units, `keccak256` or `abi.*`.
+- Never deploy to mainnet. Do not run `solscript deploy` or `anchor deploy` without the user's explicit confirmation, never pass `--yes`, and never handle private keys or seed phrases.
+
+## Start here
+
+- [README](https://github.com/cryptuon/solscript/blob/main/README.md): status, features, current limitations
+- [Coding agents](https://github.com/cryptuon/solscript/blob/main/documentation/docs/ide/agent-harnesses.md): install the Claude Code / Codex plugin, or set up Cursor, Gemini CLI and VS Code
+- [Write skill](https://github.com/cryptuon/solscript/blob/main/skills/solscript-write/SKILL.md): the build loop and every known pitfall, with issue links
+- [Review skill](https://github.com/cryptuon/solscript/blob/main/skills/solscript-review/SKILL.md): silent miscompiles, account-model and deployment checks
+
+## Language
+
+- [Language overview](https://github.com/cryptuon/solscript/blob/main/documentation/docs/guide/overview.md)
+- [Types](https://github.com/cryptuon/solscript/blob/main/documentation/docs/reference/types.md): `uint256` maps to `u128` (#49)
+- [Built-ins](https://github.com/cryptuon/solscript/blob/main/documentation/docs/reference/builtins.md): some listed built-ins do not compile yet (#44)
+- [Grammar](https://github.com/cryptuon/solscript/blob/main/crates/solscript-parser/src/solscript.pest): the pest grammar, the authority on syntax
+- [Templates](https://github.com/cryptuon/solscript/blob/main/crates/solscript-cli/templates): `solscript new <name> --template <t>`; `simple` builds as-is
+- [Examples](https://github.com/cryptuon/solscript/blob/main/examples)
+
+## CLI
+
+- `solscript new <name> [--template t] [--list]`, `solscript codegen <file>`, `solscript build <file> -o <dir>`, `solscript build-bpf <file>` (needs Solana CLI and Anchor), `solscript doctor` (checks those tools), `solscript deploy <path> --cluster <localnet|devnet>` (spends SOL; confirm first)
+- [CLI reference](https://github.com/cryptuon/solscript/blob/main/documentation/docs/reference/cli.md)
+
+## Known limits
+
+- Supported-construct matrix: https://github.com/cryptuon/solscript/issues/50
+- Anchor 0.32 cannot target SBPFv3: https://github.com/cryptuon/solscript/issues/2
+- Generated programs are not built or run in CI: https://github.com/cryptuon/solscript/issues/5
+- No MCP server yet (proposal): https://github.com/cryptuon/solscript/issues/56
+
+## Optional
+
+- [AGENTS.md](https://github.com/cryptuon/solscript/blob/main/AGENTS.md): for agents changing the SolScript compiler itself
+- [CONTRIBUTING.md](https://github.com/cryptuon/solscript/blob/main/CONTRIBUTING.md)
+- [ROADMAP.md](https://github.com/cryptuon/solscript/blob/main/ROADMAP.md)
