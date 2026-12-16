@@ -101,6 +101,7 @@ nav:
       - IDE Support:
           - VS Code: ide/vscode.md
           - Language Server: ide/lsp.md
+          - Coding Agents: ide/agent-harnesses.md
   - API Reference:
       - CLI Commands: reference/cli.md
       - Built-in Types: reference/types.md

@@ -1,0 +1,21 @@
+{
+  "name": "solscript",
+  "description": "The SolScript plugin for Claude Code and Codex, served from the solscript repository itself.",
+  "owner": {
+    "name": "Cryptuon"
+  },
+  "plugins": [
+    {
+      "name": "solscript",
+      "source": "./",
+      "description": "Write, check and review SolScript contracts (Solidity syntax compiled to Anchor programs for Solana) with the solscript CLI.",
+      "category": "development",
+      "tags": [
+        "solana",
+        "solidity",
+        "anchor",
+        "compiler"
+      ]
+    }
+  ]
+}

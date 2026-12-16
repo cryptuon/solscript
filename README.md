@@ -327,6 +327,7 @@ code --install-extension solscript-*.vsix
 - [Type Reference](documentation/docs/reference/types.md)
 - [Built-in Functions](documentation/docs/reference/builtins.md)
 - [CLI Reference](documentation/docs/reference/cli.md)
+- [Coding agents](documentation/docs/ide/agent-harnesses.md): Claude Code / Codex plugin (`claude plugin marketplace add cryptuon/solscript`, then `claude plugin install solscript@solscript`) and an `AGENTS.md` snippet for other harnesses
 
 **Product roadmap:** [ROADMAP.md](ROADMAP.md) - vision, milestones, and the cheapest path to a production-grade compiler
 

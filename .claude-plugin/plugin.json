@@ -1,0 +1,19 @@
+{
+  "name": "solscript",
+  "displayName": "SolScript",
+  "version": "0.1.1",
+  "description": "Write Solidity-syntax contracts that SolScript compiles to Anchor programs for Solana, check them with the solscript CLI, and review the generated Anchor code for the compiler's known gaps. Localnet and devnet only.",
+  "author": {
+    "name": "Cryptuon"
+  },
+  "homepage": "https://docs.cryptuon.com/solscript/",
+  "repository": "https://github.com/cryptuon/solscript",
+  "license": "MIT",
+  "keywords": [
+    "solana",
+    "solidity",
+    "anchor",
+    "compiler",
+    "smart-contracts"
+  ]
+}
