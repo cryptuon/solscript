@@ -116,7 +116,6 @@ harnesses without the skills, this is the short form of `solscript-write`:
 | Symptom | Fix |
 |---|---|
 | `solscript: command not found` in the agent | Install it (above). GUI apps may not see your shell's `PATH`: start the agent from a shell, or put `~/.cargo/bin` on the app's `PATH`. |
-| `expected block` | Add braces to the `if`/`else`/`while`/`for` body ([#57](https://github.com/cryptuon/solscript/issues/57)). Most templates other than `simple` hit this today. |
 | `UnsupportedFeature("Multiple return values")` | Return one value or a struct ([#35](https://github.com/cryptuon/solscript/issues/35)). |
 | `cargo check` on the generated program: `mismatched types`, "expected `u64`, found `u128`" | Integer literals are emitted as `u128` ([#22](https://github.com/cryptuon/solscript/issues/22)); use `uint256` for that variable. |
 | `solscript doctor` reports missing tools | Only needed for `.so` builds; install the Solana CLI and Anchor as it prints. |

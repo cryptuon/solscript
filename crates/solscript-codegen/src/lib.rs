@@ -1353,4 +1353,53 @@ mod tests {
             "block.timestamp should still read the unix timestamp"
         );
     }
+
+    #[test]
+    fn test_braceless_bodies_generate_the_same_rust_as_braced() {
+        let contract = |guard: &str, branch: &str, lp: &str| {
+            format!(
+                r#"
+                contract Guarded {{
+                    uint64 public count;
+                    address public owner;
+
+                    error Unauthorized();
+
+                    constructor() {{
+                        owner = msg.sender;
+                    }}
+
+                    function bump(bool big) public {{
+                        {guard}
+                        {branch}
+                        {lp}
+                    }}
+                }}
+            "#
+            )
+        };
+
+        let braced = parse_and_generate(&contract(
+            "if (msg.sender != owner) { revert Unauthorized(); }",
+            "if (big) { count += 10; } else { count += 1; }",
+            "while (count < 100) { count += 1; }",
+        ))
+        .unwrap();
+        let braceless = parse_and_generate(&contract(
+            "if (msg.sender != owner) revert Unauthorized();",
+            "if (big) count += 10; else count += 1;",
+            "while (count < 100) count += 1;",
+        ))
+        .unwrap();
+
+        assert_eq!(braced.lib_rs, braceless.lib_rs);
+        assert_eq!(braced.state_rs, braceless.state_rs);
+        assert_eq!(braced.instructions_rs, braceless.instructions_rs);
+        assert_eq!(braced.error_rs, braceless.error_rs);
+        let all = format!("{}{}", braceless.lib_rs, braceless.instructions_rs);
+        assert!(
+            all.contains("return Err(error!(CustomError::Unauthorized));"),
+            "the braceless guard should still revert"
+        );
+    }
 }

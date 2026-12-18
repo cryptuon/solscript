@@ -7,7 +7,7 @@
 - Verify with the compiler, not from Solidity knowledge: `solscript codegen file.sol` parses, type-checks and generates without writing files. `solscript check` only parses (issue #51).
 - After `solscript build file.sol -o out`, run `cargo check` in `out/programs/solscript_program`: generated Rust can fail to compile even when codegen succeeds (integer literals are `u128`, issue #22).
 - Never write `x++`/`x--` (compiles to negation, #18), `a ** b` (compiles to `a * b`, #17) or `msg.value` (compiles to 0, #3). Overflow wraps (#19); add explicit checks.
-- `if`/`while`/`for` bodies need braces (#57). No `pragma`, `import`, tuples or multiple returns, ternaries, literal units, `keccak256` or `abi.*`.
+- No `pragma`, `import`, tuples or multiple returns, ternaries, literal units, `keccak256` or `abi.*`.
 - Never deploy to mainnet. Do not run `solscript deploy` or `anchor deploy` without the user's explicit confirmation, never pass `--yes`, and never handle private keys or seed phrases.
 
 ## Start here
@@ -23,7 +23,7 @@
 - [Types](https://github.com/cryptuon/solscript/blob/main/documentation/docs/reference/types.md): `uint256` maps to `u128` (#49)
 - [Built-ins](https://github.com/cryptuon/solscript/blob/main/documentation/docs/reference/builtins.md): some listed built-ins do not compile yet (#44)
 - [Grammar](https://github.com/cryptuon/solscript/blob/main/crates/solscript-parser/src/solscript.pest): the pest grammar, the authority on syntax
-- [Templates](https://github.com/cryptuon/solscript/blob/main/crates/solscript-cli/templates): `solscript new <name> --template <t>`; `simple` builds as-is
+- [Templates](https://github.com/cryptuon/solscript/blob/main/crates/solscript-cli/templates): `solscript new <name> --template <t>`; `simple` and `counter` build as-is
 - [Examples](https://github.com/cryptuon/solscript/blob/main/examples)
 
 ## CLI

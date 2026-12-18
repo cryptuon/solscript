@@ -901,6 +901,23 @@ fn parse_block(pair: Pair) -> Result<Block, ParseError> {
     Ok(Block { stmts, span })
 }
 
+/// Parses the body of an `if`, `else`, `while` or `for`: either a block, or a
+/// single statement, which is wrapped in a one-statement block so the AST is
+/// the same as for the braced form.
+fn parse_stmt_body(pair: Pair) -> Result<Block, ParseError> {
+    let span = span_from_pair(&pair);
+    let inner = pair.into_inner().next().unwrap();
+
+    match inner.as_rule() {
+        Rule::block => parse_block(inner),
+        Rule::stmt => Ok(Block {
+            stmts: vec![parse_stmt(inner)?],
+            span,
+        }),
+        _ => unreachable!("Unexpected statement body rule: {:?}", inner.as_rule()),
+    }
+}
+
 fn parse_stmt(pair: Pair) -> Result<Stmt, ParseError> {
     let inner = pair.into_inner().next().unwrap();
 
@@ -968,11 +985,11 @@ fn parse_if_stmt(pair: Pair) -> Result<IfStmt, ParseError> {
     for inner in pair.into_inner() {
         match inner.as_rule() {
             Rule::expr => condition = Some(parse_expr(inner)?),
-            Rule::block => {
+            Rule::stmt_body => {
                 if then_block.is_none() {
-                    then_block = Some(parse_block(inner)?);
+                    then_block = Some(parse_stmt_body(inner)?);
                 } else {
-                    else_branch = Some(ElseBranch::Else(parse_block(inner)?));
+                    else_branch = Some(ElseBranch::Else(parse_stmt_body(inner)?));
                 }
             }
             Rule::if_stmt => {
@@ -998,7 +1015,7 @@ fn parse_while_stmt(pair: Pair) -> Result<WhileStmt, ParseError> {
     for inner in pair.into_inner() {
         match inner.as_rule() {
             Rule::expr => condition = Some(parse_expr(inner)?),
-            Rule::block => body = Some(parse_block(inner)?),
+            Rule::stmt_body => body = Some(parse_stmt_body(inner)?),
             _ => {}
         }
     }
@@ -1041,7 +1058,7 @@ fn parse_for_stmt(pair: Pair) -> Result<ForStmt, ParseError> {
                 }
                 expr_count += 1;
             }
-            Rule::block => body = Some(parse_block(inner)?),
+            Rule::stmt_body => body = Some(parse_stmt_body(inner)?),
             _ => {}
         }
     }
