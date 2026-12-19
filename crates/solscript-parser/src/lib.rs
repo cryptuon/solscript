@@ -672,4 +672,140 @@ mod tests {
             panic!("Expected expression statement");
         }
     }
+
+    /// Statements in the body of the first function of the first contract.
+    fn first_fn_body(source: &str) -> Vec<solscript_ast::Stmt> {
+        let program = parse(source).unwrap_or_else(|e| panic!("Failed to parse: {:?}", e));
+        let contract = match &program.items[0] {
+            solscript_ast::Item::Contract(c) => c,
+            other => panic!("Expected a contract, got {:?}", other),
+        };
+        contract
+            .members
+            .iter()
+            .find_map(|m| match m {
+                solscript_ast::ContractMember::Function(f) => f.body.clone(),
+                _ => None,
+            })
+            .expect("Should have a function with a body")
+            .stmts
+    }
+
+    fn in_function(body: &str) -> String {
+        format!(
+            r#"
+            contract C {{
+                error Unauthorized();
+                address public owner;
+                uint64 public x;
+
+                function f(bool c) public {{
+                    {}
+                }}
+            }}
+        "#,
+            body
+        )
+    }
+
+    #[test]
+    fn test_parse_braceless_if_revert() {
+        let stmts = first_fn_body(&in_function(
+            "if (msg.sender != owner) revert Unauthorized();",
+        ));
+        assert_eq!(stmts.len(), 1);
+        let solscript_ast::Stmt::If(if_stmt) = &stmts[0] else {
+            panic!("Expected an if statement, got {:?}", stmts[0]);
+        };
+        assert_eq!(if_stmt.then_block.stmts.len(), 1);
+        assert!(matches!(
+            if_stmt.then_block.stmts[0],
+            solscript_ast::Stmt::Revert(_)
+        ));
+        assert!(if_stmt.else_branch.is_none());
+    }
+
+    #[test]
+    fn test_parse_braceless_if_else() {
+        let stmts = first_fn_body(&in_function("if (c) x = 1; else x = 2;"));
+        assert_eq!(stmts.len(), 1);
+        let solscript_ast::Stmt::If(if_stmt) = &stmts[0] else {
+            panic!("Expected an if statement, got {:?}", stmts[0]);
+        };
+        assert_eq!(if_stmt.then_block.stmts.len(), 1);
+        assert!(matches!(
+            if_stmt.then_block.stmts[0],
+            solscript_ast::Stmt::Expr(_)
+        ));
+        let Some(solscript_ast::ElseBranch::Else(else_block)) = &if_stmt.else_branch else {
+            panic!("Expected an else block, got {:?}", if_stmt.else_branch);
+        };
+        assert_eq!(else_block.stmts.len(), 1);
+        assert!(matches!(else_block.stmts[0], solscript_ast::Stmt::Expr(_)));
+    }
+
+    #[test]
+    fn test_parse_braceless_else_if_chain() {
+        let stmts = first_fn_body(&in_function(
+            "if (c) x = 1; else if (!c) x = 2; else x = 3;",
+        ));
+        let solscript_ast::Stmt::If(if_stmt) = &stmts[0] else {
+            panic!("Expected an if statement, got {:?}", stmts[0]);
+        };
+        let Some(solscript_ast::ElseBranch::ElseIf(else_if)) = &if_stmt.else_branch else {
+            panic!("Expected else if, got {:?}", if_stmt.else_branch);
+        };
+        assert!(matches!(
+            else_if.else_branch,
+            Some(solscript_ast::ElseBranch::Else(_))
+        ));
+    }
+
+    #[test]
+    fn test_parse_dangling_else_binds_to_nearest_if() {
+        let stmts = first_fn_body(&in_function("if (c) if (!c) x = 1; else x = 2;"));
+        assert_eq!(stmts.len(), 1);
+        let solscript_ast::Stmt::If(outer) = &stmts[0] else {
+            panic!("Expected an if statement, got {:?}", stmts[0]);
+        };
+        assert!(
+            outer.else_branch.is_none(),
+            "else must bind to the inner if"
+        );
+        let solscript_ast::Stmt::If(inner) = &outer.then_block.stmts[0] else {
+            panic!("Expected a nested if, got {:?}", outer.then_block.stmts[0]);
+        };
+        assert!(matches!(
+            inner.else_branch,
+            Some(solscript_ast::ElseBranch::Else(_))
+        ));
+    }
+
+    #[test]
+    fn test_parse_braceless_while_and_for() {
+        let stmts = first_fn_body(&in_function(
+            "while (x < 10) x += 1; for (uint64 i = 0; i < 3; i++) x += i;",
+        ));
+        assert_eq!(stmts.len(), 2);
+        let solscript_ast::Stmt::While(while_stmt) = &stmts[0] else {
+            panic!("Expected a while statement, got {:?}", stmts[0]);
+        };
+        assert_eq!(while_stmt.body.stmts.len(), 1);
+        let solscript_ast::Stmt::For(for_stmt) = &stmts[1] else {
+            panic!("Expected a for statement, got {:?}", stmts[1]);
+        };
+        assert_eq!(for_stmt.body.stmts.len(), 1);
+    }
+
+    #[test]
+    fn test_identifier_starting_with_else_is_not_an_else_branch() {
+        // `elseCount` after an `if` is a new statement, not `else Count`.
+        let stmts = first_fn_body(&in_function("if (c) { x = 1; } elseCount = 2;"));
+        assert_eq!(stmts.len(), 2);
+        let solscript_ast::Stmt::If(if_stmt) = &stmts[0] else {
+            panic!("Expected an if statement, got {:?}", stmts[0]);
+        };
+        assert!(if_stmt.else_branch.is_none());
+        assert!(matches!(stmts[1], solscript_ast::Stmt::Expr(_)));
+    }
 }

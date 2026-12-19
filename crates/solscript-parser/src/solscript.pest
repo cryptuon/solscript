@@ -260,9 +260,14 @@ revert_with_error = { ident ~ "(" ~ arg_list? ~ ")" }
 revert_with_message = { "(" ~ string_lit? ~ ")" }
 expr_stmt = { expr ~ ";" }
 
-if_stmt = { "if" ~ "(" ~ expr ~ ")" ~ block ~ ("else" ~ (if_stmt | block))? }
-while_stmt = { "while" ~ "(" ~ expr ~ ")" ~ block }
-for_stmt = { "for" ~ "(" ~ for_init? ~ ";" ~ expr? ~ ";" ~ expr? ~ ")" ~ block }
+// As in Solidity, the body of if/else/while/for is a block or a single
+// statement. The parser wraps a single statement in a one-statement block.
+// A dangling `else` binds to the nearest `if`.
+stmt_body = { block | stmt }
+else_kw = @{ "else" ~ !ident_char }
+if_stmt = { "if" ~ "(" ~ expr ~ ")" ~ stmt_body ~ (else_kw ~ (if_stmt | stmt_body))? }
+while_stmt = { "while" ~ "(" ~ expr ~ ")" ~ stmt_body }
+for_stmt = { "for" ~ "(" ~ for_init? ~ ";" ~ expr? ~ ";" ~ expr? ~ ")" ~ stmt_body }
 for_init = { var_decl_stmt_no_semi | expr }
 var_decl_stmt_no_semi = { type_expr ~ storage_location? ~ ident ~ ("=" ~ expr)? }
 

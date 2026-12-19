@@ -62,11 +62,10 @@ contract Counter {
 - State variables live in one state account; each `mapping` becomes a PDA per key (`init_if_needed`). `constructor` becomes the `initialize` instruction.
 - `uint256` and `uint` map to `u128`, `int256` to `i128`, `address` to `Pubkey`. Values above 2^128 - 1 do not fit (issue #49).
 - `msg.sender` is the transaction signer; `block.timestamp` comes from the Clock sysvar.
-- Start from a template: `solscript new <name> --list` shows them. Only `simple` compiles unchanged today; the others use the braceless `if` (issue #57) and other constructs below.
+- Start from a template: `solscript new <name> --list` shows them. Only `simple` and `counter` get through `solscript build` unchanged today; the others use constructs below that do not compile yet (issue #45).
 
 ## Pitfalls: errors you will hit
 
-- `if` and `else` bodies need braces. `if (x) revert E();` is a parse error ("expected block"); write `if (x) { revert E(); }`. Same for `while` and `for` (issue #57).
 - No multiple return values, tuples or destructuring (issue #35): return one value, or a struct.
 - No `new`, multi-dimensional arrays, or `bytesN` above 32 ("unsupported feature").
 - No conditional expressions: `a ? b : c` fails with a confusing "Type mismatch: expected `bool`, found `()`". Use `if`/`else`.
