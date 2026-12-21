@@ -1,0 +1,28 @@
+{
+  "title": "solscript: compile a Solidity counter to an Anchor program",
+  "note": "Regenerate: cargo build -p solscript-cli with CARGO_TARGET_DIR=/tmp/solscript-target; mkdir /tmp/ssdemo; cp examples/counter/counter.sol /tmp/ssdemo/; python3 termshow.py terminal.json terminal.svg",
+  "cwd": "/tmp/ssdemo",
+  "env": {
+    "PATH": "/tmp/solscript-target/debug:/usr/local/bin:/usr/bin:/bin"
+  },
+  "steps": [
+    {
+      "cmd": "# Compile examples/counter/counter.sol into an Anchor project"
+    },
+    {
+      "cmd": "solscript build counter.sol",
+      "max_lines": 3
+    },
+    {
+      "cmd": "find output -name '*.rs' -o -name '*.json' -o -name '*.ts' | sort",
+      "max_lines": 10
+    },
+    {
+      "cmd": "# The generated Anchor instruction for decrement()"
+    },
+    {
+      "cmd": "solscript codegen counter.sol | grep -A7 'pub fn decrement'",
+      "max_lines": 8
+    }
+  ]
+}
