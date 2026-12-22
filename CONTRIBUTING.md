@@ -69,6 +69,13 @@ Smaller, well-described PRs are merged faster than large multi-purpose ones.
 - A conformance corpus and coverage matrix ([#6](https://github.com/cryptuon/solscript/issues/6))
 - Documentation and examples
 
+## Releasing
+
+Maintainers only. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new `## [X.Y.Z] - YYYY-MM-DD` heading, bump the workspace version in `Cargo.toml`, and merge that to `main`.
+Then tag the merge commit `vX.Y.Z` and push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`).
+The release workflow creates the GitHub Release with that `CHANGELOG.md` section as its notes, and fails if the section is missing.
+Publishing to crates.io is still a manual `cargo publish`.
+
 ## Code of conduct
 
 This project follows the [Cryptuon code of conduct](https://github.com/cryptuon/.github/blob/main/CODE_OF_CONDUCT.md).
@@ -82,4 +89,4 @@ Ask in [Discussions (Q&A)](https://github.com/cryptuon/solscript/discussions) if
 - Architecture or design decisions
 - Whether a feature is planned
 
-Reaching the maintainers privately: **contact@cryptuon.com**. For security issues, see [SECURITY.md](SECURITY.md).
+Reaching the maintainers privately: **contact@cryptuon.com**. Security findings go in public issues with the `security` label by default; see [SECURITY.md](SECURITY.md) for the private option.
