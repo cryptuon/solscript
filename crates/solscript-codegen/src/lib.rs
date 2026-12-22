@@ -614,6 +614,52 @@ mod tests {
     }
 
     #[test]
+    fn test_increment_decrement_statements() {
+        for (expr, op) in [("n++", "+"), ("++n", "+"), ("n--", "-"), ("--n", "-")] {
+            let source =
+                format!("contract Inc {{ uint64 public n; function bump() public {{ {expr}; }} }}");
+            let rust = parse_and_generate(&source).unwrap().lib_rs;
+            let n = "ctx.accounts.state.n";
+            assert!(rust.contains(&format!("{n} = ({n} {op} 1);")), "{expr}");
+        }
+    }
+
+    #[test]
+    fn test_increment_local() {
+        let rust = parse_and_generate(
+            "contract Inc { function run(int64 start) public { int64 x = start; --x; } }",
+        )
+        .unwrap()
+        .lib_rs;
+        assert!(rust.contains("let mut x: i64 = start;"));
+        assert!(rust.contains("x = (x - 1);"));
+    }
+
+    #[test]
+    fn test_increment_for_update() {
+        let rust = parse_and_generate(
+            "contract Inc { function run() public { for (uint256 i = 0; i < 3; i++) {} } }",
+        )
+        .unwrap()
+        .lib_rs;
+        assert!(rust.contains("i = (i + 1);"));
+        assert!(rust.contains("let mut i:"));
+    }
+
+    #[test]
+    fn test_increment_decrement_as_value() {
+        for expr in ["y++", "++y", "y--", "--y"] {
+            let source =
+                format!("contract Inc {{ uint y; function bump() public {{ uint x = {expr}; }} }}");
+            let program = solscript_parser::parse(&source).unwrap();
+            assert!(
+                matches!(generate(&program), Err(CodegenError::UnsupportedFeature(msg)) if msg.contains("++") && msg.contains("--")),
+                "{expr}"
+            );
+        }
+    }
+
+    #[test]
     fn test_compound_assignment() {
         let source = r#"
             contract CompoundAssign {

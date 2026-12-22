@@ -434,19 +434,25 @@ fn {}({}) -> {} {{
         let ind = "    ".repeat(indent);
 
         match stmt {
-            Statement::VarDecl { name, ty, value } => {
+            Statement::VarDecl {
+                name,
+                ty,
+                value,
+                mutable,
+            } => {
+                let binding = if *mutable { "let mut" } else { "let" };
                 let name = to_snake_case(name);
                 let ty_str = self.type_to_rust(ty);
                 match value {
                     Some(expr) => Ok(format!(
-                        "{}let {}: {} = {};\n",
+                        "{}{binding} {}: {} = {};\n",
                         ind,
                         name,
                         ty_str,
                         self.generate_expression(expr)?
                     )),
                     None => Ok(format!(
-                        "{}let {}: {} = Default::default();\n",
+                        "{}{binding} {}: {} = Default::default();\n",
                         ind, name, ty_str
                     )),
                 }
@@ -1045,6 +1051,7 @@ fn {}({}) -> {} {{
         match lit {
             Literal::Bool(b) => Ok(b.to_string()),
             Literal::Int(n) => Ok(format!("{}i128", n)),
+            Literal::InferredInt(n) => Ok(n.to_string()),
             Literal::Uint(n) => Ok(format!("{}u128", n)),
             Literal::String(s) => Ok(format!("\"{}\"", s.replace('\"', "\\\""))),
             Literal::Pubkey(s) => {

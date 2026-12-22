@@ -301,7 +301,7 @@ mul_op = { "*" | "/" | "%" }
 exp_expr = { unary_expr ~ ("**" ~ exp_expr)? }
 
 unary_expr = { unary_op* ~ postfix_expr }
-unary_op = { "!" | "-" | "~" | "++" | "--" }
+unary_op = { "!" | "--" | "-" | "~" | "++" }
 
 postfix_expr = { primary_expr ~ postfix_op* }
 postfix_op = {

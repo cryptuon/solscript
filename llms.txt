@@ -6,7 +6,7 @@
 
 - Verify with the compiler, not from Solidity knowledge: `solscript codegen file.sol` parses, type-checks and generates without writing files. `solscript check` only parses (issue #51).
 - After `solscript build file.sol -o out`, run `cargo check` in `out/programs/solscript_program`: generated Rust can fail to compile even when codegen succeeds (integer literals are `u128`, issue #22).
-- Never write `x++`/`x--` (compiles to negation, #18), `a ** b` (compiles to `a * b`, #17) or `msg.value` (compiles to 0, #3). Overflow wraps (#19); add explicit checks.
+- Use `++` and `--` only as statements or `for` updates in Anchor. Avoid `a ** b` (compiles to `a * b`, #17) or `msg.value` (compiles to 0, #3). Overflow wraps (#19); add explicit checks.
 - No `pragma`, `import`, tuples or multiple returns, ternaries, literal units, `keccak256` or `abi.*`.
 - Never deploy to mainnet. Do not run `solscript deploy` or `anchor deploy` without the user's explicit confirmation, never pass `--yes`, and never handle private keys or seed phrases.
 

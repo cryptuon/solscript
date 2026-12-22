@@ -13,13 +13,13 @@ Do not deploy anything as part of a review. If the user asks for a deploy afterw
 
 - `solscript codegen <file.sol>` (exit 0)? `solscript check` alone proves only that it parses (issue #51).
 - `solscript build <file.sol> -o <dir>`, then `cargo check` in `<dir>/programs/solscript_program`. "mismatched types" around a `u128` literal is issue #22.
+- For `++` and `--` statements and loop updates, check that Anchor assigns the result back to the target. Codegen rejects uses that need the expression value.
 - Has anything run on a validator? CI does not build or run generated programs (issue #5). If nobody ran `anchor build` and a localnet test, say the program is untested.
 
 ## 2. Silent miscompiles (search the source for each)
 
 | Source | What is generated | Issue |
 |---|---|---|
-| `x++`, `++x`, `x--`, `--x` | negation; the variable is not changed | #18 |
 | `a ** b` | `a * b` | #17 |
 | `msg.value` | `0` | #3 |
 | arithmetic that can overflow | wraps; overflow checks are off | #19 |

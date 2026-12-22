@@ -105,7 +105,7 @@ harnesses without the skills, this is the short form of `solscript-write`:
 - Braces on every `if`/`else`/`while`/`for` body. No `pragma`, `import`, tuples, multiple returns,
   ternaries, literal units (`1 days`), `keccak256`, `abi.*`. Use `uint256` for integers that meet
   literals (`uint64` + literal generates Rust that does not compile, #22).
-- Never use `x++`/`x--` (negation), `**` (multiplication) or `msg.value` (always 0). Overflow wraps:
+- Use `++` and `--` only as statements or `for` updates in Anchor. Avoid `**` (multiplication) or `msg.value` (always 0). Overflow wraps:
   add explicit checks.
 - Localnet or devnet only. Do not run `solscript deploy` or `anchor deploy` without asking, never
   pass `--yes`, and never handle private keys or seed phrases.
