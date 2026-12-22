@@ -426,6 +426,7 @@ pub enum BinaryOp {
     Add,
     Sub,
     Mul,
+    Pow,
     Div,
     Rem,
     Eq,
@@ -1778,7 +1779,7 @@ fn lower_binary_op(op: &ast::BinaryOp) -> BinaryOp {
         ast::BinaryOp::Mul => BinaryOp::Mul,
         ast::BinaryOp::Div => BinaryOp::Div,
         ast::BinaryOp::Rem => BinaryOp::Rem,
-        ast::BinaryOp::Exp => BinaryOp::Mul, // No native exp, would need custom impl
+        ast::BinaryOp::Exp => BinaryOp::Pow,
         ast::BinaryOp::Eq => BinaryOp::Eq,
         ast::BinaryOp::Ne => BinaryOp::Ne,
         ast::BinaryOp::Lt => BinaryOp::Lt,

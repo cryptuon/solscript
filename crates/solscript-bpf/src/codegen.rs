@@ -1049,9 +1049,7 @@ impl<'a, 'ctx> Compiler<'a, 'ctx> {
             BinaryOp::Div => self.builder.build_int_unsigned_div(lhs, rhs, "div"),
             BinaryOp::Rem => self.builder.build_int_unsigned_rem(lhs, rhs, "rem"),
             BinaryOp::Exp => {
-                // Exponentiation - use repeated multiplication for simplicity
-                // For now, just return the base for non-constant exponents
-                self.builder.build_int_mul(lhs, lhs, "exp") // Placeholder: x^2
+                return Err(BpfError::Unsupported("exponentiation (**)".to_string()));
             }
             BinaryOp::Eq => self
                 .builder

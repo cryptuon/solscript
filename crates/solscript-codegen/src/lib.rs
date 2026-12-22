@@ -614,6 +614,26 @@ mod tests {
     }
 
     #[test]
+    fn test_checked_exponentiation() {
+        let source = r#"
+            contract Pow {
+                uint256 public scale;
+                function set() public { scale = 10 ** 18; }
+                function power(uint64 base, uint256 exponent) public pure returns (uint64) {
+                    return base ** exponent;
+                }
+            }
+        "#;
+
+        let rust = parse_and_generate(source).unwrap().lib_rs;
+        assert!(!rust.contains("(10u128 * 18u128)"));
+        assert!(rust.contains("(10u128).checked_pow(u32::try_from(18u128)"));
+        assert!(rust.contains(
+            "(base).checked_pow(u32::try_from(exponent).map_err(|_| error!(CustomError::RequireFailed))?).ok_or(error!(CustomError::RequireFailed))?"
+        ));
+    }
+
+    #[test]
     fn test_compound_assignment() {
         let source = r#"
             contract CompoundAssign {
