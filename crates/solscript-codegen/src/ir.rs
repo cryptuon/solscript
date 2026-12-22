@@ -192,6 +192,7 @@ pub enum SolanaType {
 #[derive(Debug, Clone)]
 pub enum Statement {
     VarDecl {
+        mutable: bool,
         name: String,
         ty: SolanaType,
         value: Option<Expression>,
@@ -414,6 +415,7 @@ pub enum Literal {
     Bool(bool),
     Int(i128),
     Uint(u128),
+    InferredInt(u128),
     String(String),
     Pubkey(String),   // Base58 encoded
     ZeroAddress,      // address(0) - the default/null address
@@ -571,6 +573,7 @@ impl LoweringContext {
 
 /// Collector for mapping accesses within a function
 struct MappingAccessCollector {
+    updated_locals: std::collections::HashSet<String>,
     accesses: Vec<MappingAccess>,
     counter: usize,
     uses_token_program: bool,
@@ -580,6 +583,7 @@ struct MappingAccessCollector {
 impl MappingAccessCollector {
     fn new() -> Self {
         Self {
+            updated_locals: Default::default(),
             accesses: Vec::new(),
             counter: 0,
             uses_token_program: false,
@@ -1128,11 +1132,17 @@ fn lower_block(
     ctx: &LoweringContext,
     collector: &mut MappingAccessCollector,
 ) -> Result<Vec<Statement>, CodegenError> {
-    block
+    let mut statements = block
         .stmts
         .iter()
         .map(|s| lower_stmt(s, ctx, collector))
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    for stmt in &mut statements {
+        if let Statement::VarDecl { name, mutable, .. } = stmt {
+            *mutable = collector.updated_locals.remove(name);
+        }
+    }
+    Ok(statements)
 }
 
 fn lower_stmt(
@@ -1142,6 +1152,7 @@ fn lower_stmt(
 ) -> Result<Statement, CodegenError> {
     match stmt {
         ast::Stmt::VarDecl(v) => Ok(Statement::VarDecl {
+            mutable: false,
             name: v.name.name.to_string(),
             ty: lower_type(&v.ty)?,
             value: v
@@ -1210,7 +1221,9 @@ fn lower_stmt(
         ast::Stmt::Selfdestruct(s) => Ok(Statement::Selfdestruct {
             recipient: lower_expr(&s.recipient, ctx, collector)?,
         }),
-        ast::Stmt::Expr(e) => Ok(Statement::Expr(lower_expr(&e.expr, ctx, collector)?)),
+        ast::Stmt::Expr(e) => Ok(Statement::Expr(lower_discarded_expr(
+            &e.expr, ctx, collector,
+        )?)),
         ast::Stmt::Placeholder(_) => Ok(Statement::Placeholder),
     }
 }
@@ -1242,6 +1255,7 @@ fn lower_for_stmt(
 ) -> Result<Statement, CodegenError> {
     let init = match &f.init {
         Some(ast::ForInit::VarDecl(v)) => Some(Box::new(Statement::VarDecl {
+            mutable: true,
             name: v.name.name.to_string(),
             ty: lower_type(&v.ty)?,
             value: v
@@ -1250,9 +1264,9 @@ fn lower_for_stmt(
                 .map(|e| lower_expr(e, ctx, collector))
                 .transpose()?,
         })),
-        Some(ast::ForInit::Expr(e)) => {
-            Some(Box::new(Statement::Expr(lower_expr(e, ctx, collector)?)))
-        }
+        Some(ast::ForInit::Expr(e)) => Some(Box::new(Statement::Expr(lower_discarded_expr(
+            e, ctx, collector,
+        )?))),
         None => None,
     };
 
@@ -1266,7 +1280,7 @@ fn lower_for_stmt(
         update: f
             .update
             .as_ref()
-            .map(|e| lower_expr(e, ctx, collector))
+            .map(|e| lower_discarded_expr(e, ctx, collector))
             .transpose()?,
         body: lower_block(&f.body, ctx, collector)?,
     })
@@ -1301,6 +1315,48 @@ fn extract_mapping_access<'a>(
     Ok(None)
 }
 
+fn assignment(target: Expression, value: Expression) -> Expression {
+    Expression::MethodCall {
+        receiver: Box::new(target),
+        method: "__assign__".to_string(),
+        args: vec![value],
+    }
+}
+
+// Prefix and postfix updates are equivalent only when their result is discarded.
+fn lower_discarded_expr(
+    expr: &ast::Expr,
+    ctx: &LoweringContext,
+    collector: &mut MappingAccessCollector,
+) -> Result<Expression, CodegenError> {
+    use ast::UnaryOp::{PostDec, PostInc, PreDec, PreInc};
+
+    match expr {
+        ast::Expr::Paren(inner) => lower_discarded_expr(inner, ctx, collector),
+        ast::Expr::Unary(u) if matches!(u.op, PreInc | PostInc | PreDec | PostDec) => {
+            let target = lower_expr(&u.expr, ctx, collector)?;
+            let mut base = &target;
+            while let Expression::Field { expr, .. } | Expression::Index { expr, .. } = base {
+                base = expr;
+            }
+            if let Expression::Var(name) = base {
+                collector.updated_locals.insert(name.clone());
+            }
+            let value = Expression::Binary {
+                op: if matches!(u.op, PreInc | PostInc) {
+                    BinaryOp::Add
+                } else {
+                    BinaryOp::Sub
+                },
+                left: Box::new(target.clone()),
+                right: Box::new(Expression::Literal(Literal::InferredInt(1))),
+            };
+            Ok(assignment(target, value))
+        }
+        _ => lower_expr(expr, ctx, collector),
+    }
+}
+
 fn lower_expr(
     expr: &ast::Expr,
     ctx: &LoweringContext,
@@ -1329,10 +1385,20 @@ fn lower_expr(
             left: Box::new(lower_expr(&b.left, ctx, collector)?),
             right: Box::new(lower_expr(&b.right, ctx, collector)?),
         }),
-        ast::Expr::Unary(u) => Ok(Expression::Unary {
-            op: lower_unary_op(&u.op),
-            expr: Box::new(lower_expr(&u.expr, ctx, collector)?),
-        }),
+        ast::Expr::Unary(u) => {
+            Ok(Expression::Unary {
+                op: match u.op {
+                    ast::UnaryOp::Neg => UnaryOp::Neg,
+                    ast::UnaryOp::Not => UnaryOp::Not,
+                    ast::UnaryOp::BitNot => UnaryOp::BitNot,
+                    _ => return Err(CodegenError::UnsupportedFeature(
+                        "Cannot use the result of ++ or -- as a value. Use a separate statement."
+                            .into(),
+                    )),
+                },
+                expr: Box::new(lower_expr(&u.expr, ctx, collector)?),
+            })
+        }
         ast::Expr::Call(c) => {
             if let ast::Expr::Ident(ident) = &c.callee {
                 let func_name = ident.name.to_string();
@@ -1717,13 +1783,7 @@ fn lower_expr(
                 },
             };
 
-            // Convert assignment to Statement::Assign which will be properly handled
-            // For now, return as a special marker that rust_gen will recognize
-            Ok(Expression::MethodCall {
-                receiver: Box::new(target),
-                method: "__assign__".to_string(),
-                args: vec![final_value],
-            })
+            Ok(assignment(target, final_value))
         }
         ast::Expr::Array(a) => {
             // Array literals become Vec construction
@@ -1792,15 +1852,5 @@ fn lower_binary_op(op: &ast::BinaryOp) -> BinaryOp {
         ast::BinaryOp::BitXor => BinaryOp::BitXor,
         ast::BinaryOp::Shl => BinaryOp::Shl,
         ast::BinaryOp::Shr => BinaryOp::Shr,
-    }
-}
-
-fn lower_unary_op(op: &ast::UnaryOp) -> UnaryOp {
-    match op {
-        ast::UnaryOp::Neg => UnaryOp::Neg,
-        ast::UnaryOp::Not => UnaryOp::Not,
-        ast::UnaryOp::BitNot => UnaryOp::BitNot,
-        ast::UnaryOp::PreInc | ast::UnaryOp::PostInc => UnaryOp::Neg, // Placeholder
-        ast::UnaryOp::PreDec | ast::UnaryOp::PostDec => UnaryOp::Neg, // Placeholder
     }
 }

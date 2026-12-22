@@ -66,6 +66,7 @@ contract Counter {
 
 ## Pitfalls: errors you will hit
 
+- In Anchor, use `++` and `--` as standalone statements or `for` updates. Using their result as a value causes a codegen error.
 - No multiple return values, tuples or destructuring (issue #35): return one value, or a struct.
 - No `new`, multi-dimensional arrays, or `bytesN` above 32 ("unsupported feature").
 - No conditional expressions: `a ? b : c` fails with a confusing "Type mismatch: expected `bool`, found `()`". Use `if`/`else`.
@@ -77,7 +78,6 @@ contract Counter {
 
 These generate Rust without an error, so check for them yourself. Do not write them.
 
-- `x++`, `++x`, `x--`, `--x` compile to negation, not increment (issue #18). Write `x += 1`.
 - `a ** b` compiles to multiplication (issue #17). Write the constant out, or multiply in a loop.
 - `msg.value` compiles to `0` (issue #3). SolScript cannot receive SOL with a call; use an explicit transfer or wrapped SOL.
 - Integer literals are always emitted as `u128` (issue #22). Comparing or assigning a literal to a `uint64` (or any non-128-bit integer) generates Rust that fails `cargo check` with "mismatched types". Until that is fixed, use `uint256`/`uint128` for integers that meet literals.
