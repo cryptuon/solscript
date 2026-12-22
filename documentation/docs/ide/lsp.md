@@ -44,7 +44,7 @@ Real-time error reporting:
 - Type errors
 - Semantic errors
 
-Diagnostics are pushed automatically on file changes.
+Diagnostics are pushed automatically on file changes. Syntax and type errors highlight the first source label. After type checking succeeds, the server also reports errors from lowering the program to the intermediate representation, such as unsupported tuple types. These errors appear at the start of the file because they have no source location.
 
 ### Completion
 

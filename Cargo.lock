@@ -1318,10 +1318,12 @@ name = "solscript-lsp"
 version = "0.1.1"
 dependencies = [
  "dashmap 6.2.1",
+ "miette",
  "ropey",
  "serde",
  "serde_json",
  "solscript-ast",
+ "solscript-codegen",
  "solscript-parser",
  "solscript-typeck",
  "tokio",
