@@ -14,9 +14,11 @@ pub struct Document {
     /// Cached parsed AST (if parsing succeeded)
     pub ast: Option<Program>,
     /// Parse errors (if any)
-    pub parse_errors: Vec<String>,
+    pub parse_errors: Vec<solscript_parser::ParseError>,
     /// Type check errors (if any)
     pub type_errors: Vec<solscript_typeck::TypeError>,
+    /// Error from lowering a well-typed program to IR
+    pub codegen_error: Option<solscript_codegen::CodegenError>,
 }
 
 impl Document {
@@ -30,6 +32,7 @@ impl Document {
             ast: None,
             parse_errors: Vec::new(),
             type_errors: Vec::new(),
+            codegen_error: None,
         };
         doc.analyze();
         doc
@@ -43,10 +46,11 @@ impl Document {
         self.analyze();
     }
 
-    /// Analyze the document (parse and type check)
+    /// Analyze the document (parse, type check, and lower to IR)
     fn analyze(&mut self) {
         self.parse_errors.clear();
         self.type_errors.clear();
+        self.codegen_error = None;
         self.ast = None;
 
         // Parse
@@ -55,11 +59,13 @@ impl Document {
                 // Type check
                 if let Err(errors) = solscript_typeck::typecheck(&program, &self.text) {
                     self.type_errors = errors;
+                } else {
+                    self.codegen_error = solscript_codegen::lower_to_ir(&program).err();
                 }
                 self.ast = Some(program);
             }
             Err(e) => {
-                self.parse_errors.push(format!("{:?}", e));
+                self.parse_errors.push(e);
             }
         }
     }
@@ -80,9 +86,12 @@ impl Document {
 
     /// Get the position for a byte offset
     pub fn position_at(&self, offset: usize) -> (u32, u32) {
+        // A parser label at EOF can extend one byte past the document.
+        let offset = offset.min(self.rope.len_bytes());
         let line = self.rope.byte_to_line(offset);
-        let line_start = self.rope.line_to_byte(line);
-        let character = offset - line_start;
+        let line_start = self.rope.line_to_char(line);
+        let character = self.rope.char_to_utf16_cu(self.rope.byte_to_char(offset))
+            - self.rope.char_to_utf16_cu(line_start);
         (line as u32, character as u32)
     }
 

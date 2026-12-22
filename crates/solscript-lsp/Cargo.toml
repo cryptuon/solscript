@@ -21,8 +21,10 @@ path = "src/main.rs"
 
 [dependencies]
 solscript-ast = { workspace = true }
+solscript-codegen = { workspace = true }
 solscript-parser = { workspace = true }
 solscript-typeck = { workspace = true }
+miette = { workspace = true }
 tower-lsp = "0.20"
 tokio = { version = "1.0", features = ["full"] }
 serde = { workspace = true }
