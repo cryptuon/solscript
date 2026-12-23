@@ -34,7 +34,7 @@ cargo install --git https://github.com/cryptuon/solscript solscript-cli
 solscript --version
 ```
 
-This needs Rust 1.85 or later. `cargo install solscript-cli` installs the last crates.io release
+This needs Rust 1.91 or later. `cargo install solscript-cli` installs the last crates.io release
 instead, which can lag behind the repository and the skills. Building a `.so` (`solscript
 build-bpf`, `anchor build`) also needs the Solana CLI and Anchor; `solscript doctor` tells you
 which are missing. Writing and checking contracts does not.

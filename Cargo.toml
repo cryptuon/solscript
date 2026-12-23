@@ -21,7 +21,7 @@ authors = ["Cryptuon Research <contact@cryptuon.com>"]
 repository = "https://github.com/cryptuon/solscript"
 homepage = "https://solscript.cryptuon.com/"
 documentation = "https://docs.cryptuon.com/solscript/"
-rust-version = "1.85"
+rust-version = "1.91"
 keywords = ["solana", "solidity", "blockchain", "smart-contracts", "compiler"]
 categories = ["compilers", "development-tools", "cryptography::cryptocurrencies"]
 

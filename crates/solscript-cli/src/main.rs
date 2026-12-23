@@ -8,7 +8,7 @@ mod templates;
 
 use clap::{Parser, Subcommand};
 use miette::{IntoDiagnostic, Result, WrapErr};
-use notify_debouncer_mini::{new_debouncer, notify::RecursiveMode};
+use notify_debouncer_mini::{new_debouncer, notify::RecursiveMode, DebouncedEventBatch};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
@@ -417,6 +417,16 @@ fn codegen_file(file: &Path) -> Result<()> {
     Ok(())
 }
 
+fn should_rebuild(batch: &DebouncedEventBatch) -> bool {
+    match batch {
+        DebouncedEventBatch::Events(events) => events
+            .iter()
+            .any(|event| event.path.extension().is_some_and(|ext| ext == "sol")),
+        // A rescan or an unknown batch may represent missed source changes.
+        _ => true,
+    }
+}
+
 fn watch_project(file: &Path, output: &Path, include: &[PathBuf], check_only: bool) -> Result<()> {
     println!("Starting watch mode...");
     println!("Watching: {}", file.display());
@@ -465,13 +475,8 @@ fn watch_project(file: &Path, output: &Path, include: &[PathBuf], check_only: bo
     // Event loop
     loop {
         match rx.recv() {
-            Ok(Ok(events)) => {
-                // Filter for .sol files only
-                let sol_changed = events
-                    .iter()
-                    .any(|e| e.path.extension().map(|ext| ext == "sol").unwrap_or(false));
-
-                if sol_changed {
+            Ok(Ok(batch)) => {
+                if should_rebuild(&batch) {
                     // Clear screen for better readability
                     print!("\x1B[2J\x1B[1;1H");
                     println!("--- Change detected, rebuilding... ---");
@@ -1155,7 +1160,7 @@ fn format_constructor(c: &solscript_ast::ConstructorDef) -> String {
 
 fn format_modifier(m: &solscript_ast::ModifierDef) -> String {
     let mut output = String::from("    modifier ");
-    output.push_str(&m.name.name.to_string());
+    output.push_str(m.name.name.as_str());
     output.push('(');
 
     let params: Vec<String> = m
@@ -1185,7 +1190,7 @@ fn format_interface(i: &solscript_ast::InterfaceDef) -> String {
 
     for sig in &i.members {
         output.push_str("    function ");
-        output.push_str(&sig.name.name.to_string());
+        output.push_str(sig.name.name.as_str());
         output.push('(');
 
         let params: Vec<String> = sig
@@ -1618,5 +1623,25 @@ mod fmt_tests {
         let _ = format_files(std::slice::from_ref(&path), true);
         assert_eq!(fs::read_to_string(&path).unwrap(), SOURCE);
         let _ = fs::remove_file(&path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use notify_debouncer_mini::{DebouncedEvent, DebouncedEventKind};
+
+    #[test]
+    fn watch_filters_paths_but_always_rebuilds_on_rescan() {
+        let event = |path: &str| DebouncedEvent::new(path.into(), DebouncedEventKind::Any);
+        assert!(!should_rebuild(&DebouncedEventBatch::Events(vec![
+            event("notes.txt"),
+            event("contract.sol.bak"),
+        ])));
+        assert!(should_rebuild(&DebouncedEventBatch::Events(vec![
+            event("notes.txt"),
+            event("src/contract.sol"),
+        ])));
+        assert!(should_rebuild(&DebouncedEventBatch::Rescan));
     }
 }

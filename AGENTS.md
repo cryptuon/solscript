@@ -14,11 +14,11 @@ cargo clippy --all-targets --locked -- -D warnings  # lint
 cargo test --all --locked                         # unit tests (Linux, macOS, Windows in CI)
 cargo build --release --locked                    # release build
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all --locked
-cargo +1.85 check --all --locked                  # MSRV job
+cargo +1.91 check --all --locked                  # MSRV job
 cargo test -p solscript-codegen                   # one crate
 ```
 
-Minimum Rust version: 1.85 (`rust-version` in `Cargo.toml`). Edition 2021.
+Minimum Rust version: 1.91 (`rust-version` in `Cargo.toml`). Edition 2021.
 
 Optional, not run in CI:
 
@@ -56,7 +56,7 @@ cargo test -p solscript-bpf --features llvm
 ## Do not touch
 
 - README and ROADMAP status and limitation statements. Do not upgrade "experimental"/"planned" wording or add performance figures unless a test or benchmark in the repo backs the change.
-- `Cargo.lock` beyond what your change needs. It was resolved so that it builds on Rust 1.85 (`CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`). Do not run a blanket `cargo update`.
+- `Cargo.lock` beyond what your change needs. Keep it compatible with Rust 1.91 (`CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`). Do not run a blanket `cargo update`.
 - Crate versions and crates.io publishing; releases are done by the maintainer.
 - `captain-definition` and `Dockerfile` deploy settings, unless the issue is about them.
 

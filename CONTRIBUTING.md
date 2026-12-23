@@ -15,7 +15,7 @@ Thanks for your interest in contributing. SolScript is a pre-1.0 compiler from C
 ## Development setup
 
 ```sh
-rustup toolchain install stable          # MSRV is 1.85
+rustup toolchain install stable          # MSRV is 1.91
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --all --locked
