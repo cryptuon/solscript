@@ -191,6 +191,7 @@ pub enum SolanaType {
 /// Statements in IR
 #[derive(Debug, Clone)]
 pub enum Statement {
+    Block(Vec<Statement>),
     VarDecl {
         name: String,
         ty: SolanaType,
@@ -650,27 +651,10 @@ fn lower_contract(
 ) -> Result<SolanaProgram, CodegenError> {
     let name = contract.name.name.to_string();
 
-    // Collect all members including inherited ones
-    // Order: base contracts first (in declaration order), then this contract
-    let mut all_members: Vec<&ast::ContractMember> = Vec::new();
-
-    // Process base contracts (inheritance)
-    for base in &contract.bases {
-        let base_name = base.segments.first().map(|s| s.name.as_str()).unwrap_or("");
-        if let Some(base_contract) = all_contracts.get(base_name) {
-            // Add base contract members (excluding constructors - those are handled separately)
-            for member in &base_contract.members {
-                if !matches!(member, ast::ContractMember::Constructor(_)) {
-                    all_members.push(member);
-                }
-            }
-        }
-    }
-
-    // Add this contract's members (may override inherited ones)
-    for member in &contract.members {
-        all_members.push(member);
-    }
+    let hierarchy = contract
+        .linearized(|name| all_contracts.get(name).copied())
+        .map_err(CodegenError::UnsupportedFeature)?;
+    let all_members: Vec<_> = hierarchy.iter().flat_map(|c| &c.members).collect();
 
     // First pass: collect state fields and mappings from all members
     let mut fields = Vec::new();
@@ -743,7 +727,7 @@ fn lower_contract(
                 }
             }
             ast::ContractMember::Constructor(_) => {
-                // Handle constructors separately - only use the child's constructor
+                // Lower constructors together below
             }
             ast::ContractMember::Modifier(_) => {
                 // Already handled above
@@ -757,12 +741,15 @@ fn lower_contract(
         }
     }
 
-    // Handle constructor from this contract only
-    for member in &contract.members {
-        if let ast::ContractMember::Constructor(ctor) = member {
-            instructions.insert(0, lower_constructor(ctor, &ctx)?);
-            break;
-        }
+    let constructors: Vec<_> = all_members
+        .iter()
+        .filter_map(|member| match member {
+            ast::ContractMember::Constructor(ctor) => Some(ctor),
+            _ => None,
+        })
+        .collect();
+    if let Some((ctor, bases)) = constructors.split_last() {
+        instructions.insert(0, lower_constructor(ctor, bases, &ctx)?);
     }
 
     // Extract test functions (functions with #[test] attribute)
@@ -925,12 +912,11 @@ fn body_contains_selfdestruct(stmts: &[Statement]) -> bool {
                     }
                 }
             }
-            Statement::While { body, .. } => {
-                if body_contains_selfdestruct(body) {
-                    return true;
-                }
-            }
-            Statement::For { body, .. } if body_contains_selfdestruct(body) => {
+            Statement::Block(body)
+            | Statement::While { body, .. }
+            | Statement::For { body, .. }
+                if body_contains_selfdestruct(body) =>
+            {
                 return true;
             }
             _ => {}
@@ -941,6 +927,7 @@ fn body_contains_selfdestruct(stmts: &[Statement]) -> bool {
 
 fn lower_constructor(
     ctor: &ast::ConstructorDef,
+    bases: &[&ast::ConstructorDef],
     ctx: &LoweringContext,
 ) -> Result<Instruction, CodegenError> {
     let mut collector = MappingAccessCollector::new();
@@ -956,7 +943,16 @@ fn lower_constructor(
         })
         .collect::<Result<Vec<_>, CodegenError>>()?;
 
-    let body = lower_block(&ctor.body, ctx, &mut collector)?;
+    let mut body = Vec::new();
+    // Keep base locals from shadowing parameters of the derived constructor.
+    for base in bases {
+        body.push(Statement::Block(lower_block(
+            &base.body,
+            ctx,
+            &mut collector,
+        )?));
+    }
+    body.extend(lower_block(&ctor.body, ctx, &mut collector)?);
 
     Ok(Instruction {
         name: "initialize".to_string(),

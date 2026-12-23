@@ -2,6 +2,7 @@
 //!
 //! This crate defines all AST node types for the SolScript language.
 
+mod inheritance;
 mod span;
 mod types;
 

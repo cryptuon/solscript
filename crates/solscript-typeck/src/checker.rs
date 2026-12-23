@@ -44,16 +44,16 @@ impl TypeChecker {
 
     /// Check a program
     pub fn check_program(&mut self, program: &ast::Program) -> Result<(), Vec<TypeError>> {
-        // First pass: collect all type definitions
-        for item in &program.items {
-            self.collect_type_def(item);
-        }
-
         // Collect all contracts for inheritance lookup
         for item in &program.items {
             if let ast::Item::Contract(c) = item {
                 self.contracts.insert(c.name.name.to_string(), c.clone());
             }
+        }
+
+        // First pass: collect all type definitions
+        for item in &program.items {
+            self.collect_type_def(item);
         }
 
         // Second pass: check all items
@@ -185,7 +185,22 @@ impl TypeChecker {
     fn build_contract_def(&mut self, c: &ast::ContractDef) -> ContractDef {
         let type_params = Vec::new(); // Contracts don't have generics in Solidity-style
 
-        let bases: Vec<SmolStr> = c.bases.iter().map(|b| b.name().clone()).collect();
+        let bases = match c.linearized(|name| self.contracts.get(name)) {
+            Ok(order) => order
+                .into_iter()
+                .rev()
+                .skip(1)
+                .map(|b| b.name.name.clone())
+                .collect(),
+            Err(message) => {
+                self.error(TypeError::InvalidInheritance {
+                    message,
+                    span: (c.name.span.start, c.name.span.end - c.name.span.start).into(),
+                    src: self.source.clone(),
+                });
+                Vec::new()
+            }
+        };
 
         let mut state_fields = IndexMap::new();
         let mut methods = IndexMap::new();
@@ -421,34 +436,20 @@ impl TypeChecker {
 
         self.symbols.push_scope(ScopeKind::Contract);
 
-        // First, add inherited state variables from base contracts
-        for base in &contract.bases {
-            let base_name = base.segments.first().map(|s| s.name.as_str()).unwrap_or("");
-            if let Some(base_contract) = self.contracts.get(base_name).cloned() {
-                // Add inherited state variables
-                for member in &base_contract.members {
-                    if let ast::ContractMember::StateVar(f) = member {
-                        let ty = self.resolve_type_expr(&f.ty);
-                        self.symbols.define_variable(f.name.name.clone(), ty, true);
+        // Register the full hierarchy from least to most derived.
+        if let Some(TypeDef::Contract(def)) = self.symbols.lookup_type(&contract.name.name) {
+            let mut names = def.bases.clone();
+            names.insert(0, contract.name.name.clone());
+            for name in names.iter().rev() {
+                if let Some(TypeDef::Contract(base)) = self.symbols.lookup_type(name).cloned() {
+                    for (name, ty) in base.state_fields {
+                        self.symbols.define_variable(name, ty, true);
+                    }
+                    for (name, ty) in base.methods {
+                        self.symbols
+                            .define_variable(name, Type::Function(ty), false);
                     }
                 }
-            }
-        }
-
-        // Add this contract's state variables to scope
-        for member in &contract.members {
-            if let ast::ContractMember::StateVar(f) = member {
-                let ty = self.resolve_type_expr(&f.ty);
-                self.symbols.define_variable(f.name.name.clone(), ty, true);
-            }
-        }
-
-        // First pass: Register all function signatures so they can be called internally
-        for member in &contract.members {
-            if let ast::ContractMember::Function(f) = member {
-                let fn_ty = self.build_function_type(f);
-                self.symbols
-                    .define_variable(f.name.name.clone(), Type::Function(fn_ty), false);
             }
         }
 

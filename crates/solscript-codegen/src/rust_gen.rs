@@ -434,6 +434,14 @@ fn {}({}) -> {} {{
         let ind = "    ".repeat(indent);
 
         match stmt {
+            Statement::Block(stmts) => {
+                let mut result = format!("{ind}{{\n");
+                for stmt in stmts {
+                    result.push_str(&self.generate_statement(stmt, indent + 1)?);
+                }
+                result.push_str(&format!("{ind}}}\n"));
+                Ok(result)
+            }
             Statement::VarDecl { name, ty, value } => {
                 let name = to_snake_case(name);
                 let ty_str = self.type_to_rust(ty);
