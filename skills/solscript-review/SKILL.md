@@ -12,7 +12,7 @@ Do not deploy anything as part of a review. If the user asks for a deploy afterw
 ## 1. Does it build all the way?
 
 - `solscript codegen <file.sol>` (exit 0)? `solscript check` alone proves only that it parses (issue #51).
-- `solscript build <file.sol> -o <dir>`, then `cargo check` in `<dir>/programs/solscript_program`. "mismatched types" around a `u128` literal is issue #22.
+- `solscript build <file.sol> -o <dir>`, then `cargo check` in `<dir>/programs/solscript_program`.
 - Has anything run on a validator? CI does not build or run generated programs (issue #5). If nobody ran `anchor build` and a localnet test, say the program is untested.
 
 ## 2. Silent miscompiles (search the source for each)

@@ -638,7 +638,7 @@ fn {}({}) -> {} {{
             Expression::ClockUnixTimestamp => Ok("Clock::get()?.unix_timestamp".to_string()),
             // Solana Rent sysvar methods
             Expression::RentMinimumBalance { data_len } => {
-                let len_str = self.generate_expression(data_len)?;
+                let len_str = self.generate_cast_operand(data_len)?;
                 Ok(format!(
                     "Rent::get()?.minimum_balance({} as usize)",
                     len_str
@@ -646,7 +646,7 @@ fn {}({}) -> {} {{
             }
             Expression::RentIsExempt { lamports, data_len } => {
                 let lamports_str = self.generate_expression(lamports)?;
-                let len_str = self.generate_expression(data_len)?;
+                let len_str = self.generate_cast_operand(data_len)?;
                 Ok(format!(
                     "Rent::get()?.is_exempt({}, {} as usize)",
                     lamports_str, len_str
@@ -827,7 +827,7 @@ fn {}({}) -> {} {{
                 let from_str = self.generate_expression(from)?;
                 let to_str = self.generate_expression(to)?;
                 let auth_str = self.generate_expression(authority)?;
-                let amt_str = self.generate_expression(amount)?;
+                let amt_str = self.generate_cast_operand(amount)?;
                 // Note: In a real implementation, these would be account references from ctx.accounts
                 // For now, we generate the CPI pattern - the developer needs to adjust account types
                 Ok(format!(
@@ -855,7 +855,7 @@ fn {}({}) -> {} {{
                 let mint_str = self.generate_expression(mint)?;
                 let to_str = self.generate_expression(to)?;
                 let auth_str = self.generate_expression(authority)?;
-                let amt_str = self.generate_expression(amount)?;
+                let amt_str = self.generate_cast_operand(amount)?;
                 Ok(format!(
                     r#"{{
             let cpi_accounts = anchor_spl::token::MintTo {{
@@ -881,7 +881,7 @@ fn {}({}) -> {} {{
                 let from_str = self.generate_expression(from)?;
                 let mint_str = self.generate_expression(mint)?;
                 let auth_str = self.generate_expression(authority)?;
-                let amt_str = self.generate_expression(amount)?;
+                let amt_str = self.generate_cast_operand(amount)?;
                 Ok(format!(
                     r#"{{
             let cpi_accounts = anchor_spl::token::Burn {{
@@ -900,7 +900,7 @@ fn {}({}) -> {} {{
             }
             Expression::SolTransfer { to, amount } => {
                 let to_str = self.generate_expression(to)?;
-                let amt_str = self.generate_expression(amount)?;
+                let amt_str = self.generate_cast_operand(amount)?;
                 // Use Anchor's system_program CPI for SOL transfers
                 // Validate that the recipient account matches the intended destination
                 Ok(format!(
@@ -929,7 +929,7 @@ fn {}({}) -> {} {{
             }
             Expression::Index { expr, index } => {
                 let e = self.generate_expression(expr)?;
-                let i = self.generate_expression(index)?;
+                let i = self.generate_cast_operand(index)?;
                 // Cast index to usize for array/vec indexing
                 Ok(format!("{}[{} as usize]", e, i))
             }
@@ -1041,11 +1041,21 @@ fn {}({}) -> {} {{
         }
     }
 
+    // An `as` cast doesn't constrain its operand. Without a suffix, large
+    // literals would overflow Rust's default i32 before the cast.
+    fn generate_cast_operand(&self, expr: &Expression) -> Result<String, CodegenError> {
+        match expr {
+            Expression::Literal(Literal::Int(n)) => Ok(format!("{n}i128")),
+            Expression::Literal(Literal::Uint(n)) => Ok(format!("{n}u128")),
+            _ => self.generate_expression(expr),
+        }
+    }
+
     fn generate_literal(&self, lit: &Literal) -> Result<String, CodegenError> {
         match lit {
             Literal::Bool(b) => Ok(b.to_string()),
-            Literal::Int(n) => Ok(format!("{}i128", n)),
-            Literal::Uint(n) => Ok(format!("{}u128", n)),
+            Literal::Int(n) => Ok(n.to_string()),
+            Literal::Uint(n) => Ok(n.to_string()),
             Literal::String(s) => Ok(format!("\"{}\"", s.replace('\"', "\\\""))),
             Literal::Pubkey(s) => {
                 // For address literals, we'd need to parse or use a placeholder

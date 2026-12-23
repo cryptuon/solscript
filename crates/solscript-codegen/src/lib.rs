@@ -125,6 +125,74 @@ mod tests {
     }
 
     #[test]
+    fn test_integer_literals_infer_field_and_local_types() {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+
+        let source = r#"
+            contract Narrow {
+                uint64 public total;
+                function add() public {
+                    uint64 step = 5;
+                    total = total + step;
+                    if (total > 100) { total = 0; }
+                    total = total + 1;
+                }
+            }
+        "#;
+
+        for width in [64, 128] {
+            let result =
+                parse_and_generate(&source.replace("uint64", &format!("uint{width}"))).unwrap();
+            // Compile the generated handler with just enough of Anchor's account
+            // layout to type-check state accesses without downloading Anchor.
+            let start = result.lib_rs.find("pub fn add(").unwrap();
+            let handler = &result.lib_rs[start..];
+            let handler = handler.split_inclusive("\n    }").next().unwrap();
+            let rust = format!(
+                r#"
+                type Result<T> = std::result::Result<T, ()>;
+                struct Context<'a, T> {{ accounts: &'a mut T }}
+                struct Add {{ state: State }}
+                struct State {{ total: u{width} }}
+                {handler}
+            "#
+            );
+            let mut child = Command::new("rustc")
+                .args([
+                    "--edition=2021",
+                    "--crate-type=lib",
+                    "--emit=metadata",
+                    "-o",
+                    "-",
+                    "-",
+                ])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(rust.as_bytes())
+                .unwrap();
+            let output = child.wait_with_output().unwrap();
+            assert!(
+                output.status.success(),
+                "{rust}\n{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+
+            assert!(handler.contains(&format!("let step: u{width} = 5;")));
+            assert!(handler.contains("ctx.accounts.state.total > 100)"));
+            assert!(handler.contains("ctx.accounts.state.total = 0;"));
+            assert!(handler.contains("ctx.accounts.state.total + 1)"));
+        }
+    }
+
+    #[test]
     fn test_simple_contract() {
         let source = r#"
             contract Counter {
@@ -1124,6 +1192,10 @@ mod tests {
                 function get(uint256 index) public view returns (uint256) {
                     return numbers[index];
                 }
+
+                function getLargeIndex() public view returns (uint256) {
+                    return numbers[3000000000];
+                }
             }
         "#;
 
@@ -1148,6 +1220,8 @@ mod tests {
             result.lib_rs.contains(".len() as u128"),
             "Length should be converted to len() with u128 cast"
         );
+
+        assert!(result.lib_rs.contains("[3000000000u128 as usize]"));
 
         // Check array indexing uses usize cast
         assert!(

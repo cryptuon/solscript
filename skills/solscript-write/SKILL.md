@@ -19,7 +19,7 @@ SolScript accepts a subset of Solidity and emits a readable Anchor/Rust project.
 
 1. `solscript codegen <file.sol>`: parse, type-check and generate, printing the Rust to stdout and writing nothing to disk. Exit code 1 on any error. This is the fast loop.
 2. `solscript build <file.sol> -o <dir>`: the same, then writes an Anchor project (`Anchor.toml`, `programs/solscript_program/src/{lib,state,instructions,error,events}.rs`, `target/idl/program.json`, `app/client.ts`, `tests/program.test.ts`).
-3. `cargo check` in `<dir>/programs/solscript_program`: needs only Rust and network access for crates. A contract that passes codegen can still generate Rust that does not compile (see the literal pitfall below); this is the cheapest way to find out.
+3. `cargo check` in `<dir>/programs/solscript_program`: needs only Rust and network access for crates. A contract that passes codegen can still generate Rust that does not compile; this is the cheapest way to find out.
 4. `solscript build-bpf <file.sol>` or `anchor build` in `<dir>`: builds the `.so`. Needs the Solana CLI and Anchor; `solscript doctor` reports which are missing.
 
 Fix one error at a time. Type errors print with a code (`solscript::typeck::...`), a line and column, and a help line.
@@ -80,7 +80,6 @@ These generate Rust without an error, so check for them yourself. Do not write t
 - `x++`, `++x`, `x--`, `--x` compile to negation, not increment (issue #18). Write `x += 1`.
 - `a ** b` compiles to multiplication (issue #17). Write the constant out, or multiply in a loop.
 - `msg.value` compiles to `0` (issue #3). SolScript cannot receive SOL with a call; use an explicit transfer or wrapped SOL.
-- Integer literals are always emitted as `u128` (issue #22). Comparing or assigning a literal to a `uint64` (or any non-128-bit integer) generates Rust that fails `cargo check` with "mismatched types". Until that is fixed, use `uint256`/`uint128` for integers that meet literals.
 - Arithmetic wraps instead of reverting: overflow checks are off in the generated `Cargo.toml` (issue #19). Add explicit `require` checks where overflow or underflow matters.
 - `require` messages and custom error arguments are dropped (issue #26); every failed `require` is `RequireFailed`.
 - Early `return` inside `if`/`while` generates `Ok(x)` without `return` (issue #24).
