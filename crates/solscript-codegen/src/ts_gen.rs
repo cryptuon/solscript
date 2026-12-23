@@ -136,14 +136,8 @@ export const PROGRAM_ID = new PublicKey('11111111111111111111111111111111');
         let mut output = String::new();
         output.push_str("// Custom errors\n");
         output.push_str("export enum CustomError {\n");
-        output.push_str("  RequireFailed = 'RequireFailed',\n");
-
-        for error in &ir.errors {
-            output.push_str(&format!(
-                "  {} = '{}',\n",
-                to_camel_case(&error.name),
-                error.name
-            ));
+        for (name, _) in crate::rust_gen::AnchorErrors::new(ir).variants {
+            output.push_str(&format!("  {name} = '{name}',\n"));
         }
 
         output.push_str("}\n\n");

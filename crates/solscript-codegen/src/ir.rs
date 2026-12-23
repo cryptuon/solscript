@@ -925,12 +925,9 @@ fn body_contains_selfdestruct(stmts: &[Statement]) -> bool {
                     }
                 }
             }
-            Statement::While { body, .. } => {
-                if body_contains_selfdestruct(body) {
-                    return true;
-                }
-            }
-            Statement::For { body, .. } if body_contains_selfdestruct(body) => {
+            Statement::While { body, .. } | Statement::For { body, .. }
+                if body_contains_selfdestruct(body) =>
+            {
                 return true;
             }
             _ => {}
@@ -1135,6 +1132,37 @@ fn lower_block(
         .collect()
 }
 
+// The parser strips the surrounding quotes but retains Solidity escapes.
+fn error_message(raw: &str) -> Result<String, CodegenError> {
+    let mut bytes = raw.bytes();
+    let mut decoded = Vec::with_capacity(raw.len());
+    let invalid = || CodegenError::UnsupportedFeature("Invalid error message escape".into());
+    while let Some(byte) = bytes.next() {
+        decoded.push(if byte == b'\\' {
+            match bytes.next().ok_or_else(invalid)? {
+                b'n' => b'\n',
+                b'r' => b'\r',
+                b't' => b'\t',
+                b'0' => 0,
+                c @ (b'\\' | b'"') => c,
+                b'x' => {
+                    let mut digit = || {
+                        bytes
+                            .next()
+                            .and_then(|b| (b as char).to_digit(16))
+                            .ok_or_else(invalid)
+                    };
+                    (digit()? * 16 + digit()?) as u8
+                }
+                _ => return Err(invalid()),
+            }
+        } else {
+            byte
+        });
+    }
+    String::from_utf8(decoded).map_err(|_| invalid())
+}
+
 fn lower_stmt(
     stmt: &ast::Stmt,
     ctx: &LoweringContext,
@@ -1172,17 +1200,19 @@ fn lower_stmt(
         }),
         ast::Stmt::Require(r) => Ok(Statement::Require {
             condition: lower_expr(&r.condition, ctx, collector)?,
-            message: r.message.as_ref().map(|s| s.to_string()),
+            message: r.message.as_deref().map(error_message).transpose()?,
         }),
         ast::Stmt::Revert(r) => match &r.kind {
             ast::RevertKind::Message(msg) => Ok(Statement::Require {
                 condition: Expression::Literal(Literal::Bool(false)),
-                message: msg
-                    .as_ref()
-                    .map(|s| s.to_string())
-                    .or_else(|| Some("Reverted".to_string())),
+                message: Some(error_message(msg.as_deref().unwrap_or("Reverted"))?),
             }),
             ast::RevertKind::Error { name, args } => {
+                if args.iter().any(|arg| arg.name.is_some()) {
+                    return Err(CodegenError::UnsupportedFeature(
+                        "Named custom error arguments".into(),
+                    ));
+                }
                 let lowered_args: Vec<Expression> = args
                     .iter()
                     .map(|a| lower_expr(&a.value, ctx, collector))

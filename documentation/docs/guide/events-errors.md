@@ -129,7 +129,7 @@ function withdraw(uint256 amount) public {
 
 ### Using Require
 
-Traditional error handling with strings:
+Each distinct message in `require` or `revert` gets its own Anchor error variant and code in the IDL. Repeated messages share a code. A `require` without a message uses `RequireFailed`. Custom errors log their argument names and values before returning the error. Those values are visible in transaction logs.
 
 ```solidity
 function transfer(address to, uint256 amount) public {

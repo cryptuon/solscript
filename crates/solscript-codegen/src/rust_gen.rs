@@ -6,11 +6,89 @@ use crate::error::CodegenError;
 use crate::ir::*;
 use crate::GeneratedProject;
 
+/// Anchor assigns codes in declaration order. Keep the built-ins and declared
+/// errors first so adding a message doesn't renumber existing custom errors.
+#[derive(Default)]
+pub(crate) struct AnchorErrors {
+    pub variants: Vec<(String, String)>,
+    require_names: std::collections::HashMap<String, String>,
+}
+
+impl AnchorErrors {
+    pub fn new(program: &SolanaProgram) -> Self {
+        let mut errors = Self::default();
+        errors
+            .variants
+            .push(("RequireFailed".into(), "Requirement failed".into()));
+        errors.variants.push((
+            "InvalidRecipient".into(),
+            "Invalid recipient account".into(),
+        ));
+        for error in &program.errors {
+            errors
+                .variants
+                .push((to_pascal_case(&error.name), error.name.clone()));
+        }
+
+        let mut next = 0;
+        for body in program
+            .instructions
+            .iter()
+            .map(|i| &i.body)
+            .chain(program.modifiers.iter().map(|m| &m.body))
+            .chain(program.tests.iter().map(|t| &t.body))
+        {
+            errors.collect(body, &mut next);
+        }
+        errors
+    }
+
+    fn collect(&mut self, statements: &[Statement], next: &mut usize) {
+        for stmt in statements {
+            match stmt {
+                Statement::Require {
+                    message: Some(message),
+                    ..
+                } => {
+                    if self.require_names.contains_key(message) {
+                        continue;
+                    }
+                    let name = loop {
+                        let candidate = format!("Require{next}");
+                        *next += 1;
+                        if !self.variants.iter().any(|(name, _)| *name == candidate) {
+                            break candidate;
+                        }
+                    };
+                    self.require_names.insert(message.clone(), name.clone());
+                    self.variants.push((name, message.clone()));
+                }
+                Statement::If {
+                    then_block,
+                    else_block,
+                    ..
+                } => {
+                    self.collect(then_block, next);
+                    if let Some(body) = else_block {
+                        self.collect(body, next);
+                    }
+                }
+                Statement::While { body, .. } | Statement::For { body, .. } => {
+                    self.collect(body, next)
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 /// Rust code generator for Anchor programs
 #[derive(Default)]
 pub struct RustGenerator {
     /// Events for looking up field names
     events: Vec<Event>,
+    errors: AnchorErrors,
+    custom_errors: Vec<ProgramError>,
     /// Current instruction's signer parameter names (for generating ctx.accounts access)
     signer_params: std::collections::HashSet<String>,
     /// Internal (non-public) function names
@@ -21,12 +99,7 @@ pub struct RustGenerator {
 
 impl RustGenerator {
     pub fn new() -> Self {
-        Self {
-            events: Vec::new(),
-            signer_params: std::collections::HashSet::new(),
-            internal_functions: std::collections::HashSet::new(),
-            in_helper_function: false,
-        }
+        Self::default()
     }
 
     /// Generate a complete Anchor project from Solana IR
@@ -46,6 +119,8 @@ impl RustGenerator {
 
         // Store events for lookup during emit generation
         self.events = program.events.clone();
+        self.errors = AnchorErrors::new(program);
+        self.custom_errors = program.errors.clone();
 
         // Collect internal function names for proper call generation
         self.internal_functions.clear();
@@ -59,7 +134,7 @@ impl RustGenerator {
         let lib_rs = self.generate_lib_rs(program)?;
         let state_rs = self.generate_state_rs(program)?;
         let instructions_rs = self.generate_instructions_rs(program)?;
-        let error_rs = self.generate_error_rs(program)?;
+        let error_rs = self.generate_error_rs();
         let events_rs = self.generate_events_rs(program)?;
         let anchor_toml = self.generate_anchor_toml(program);
         let cargo_toml = self.generate_cargo_toml(program);
@@ -544,26 +619,62 @@ fn {}({}) -> {} {{
                     args_str.join(", ")
                 ))
             }
-            Statement::Require {
-                condition,
-                message: _,
-            } => Ok(format!(
-                "{}require!({}, CustomError::RequireFailed);\n",
-                ind,
-                self.generate_expression(condition)?
-            )),
-            Statement::RevertWithError {
-                error_name,
-                args: _,
-            } => {
-                // Note: Anchor's #[error_code] doesn't support struct-style errors with data
-                // So we generate simple error variants. The error parameters in Solidity
-                // are useful for type checking but don't translate to Anchor error data.
+            Statement::Require { condition, message } => {
+                let name = match message {
+                    Some(msg) => &self.errors.require_names[msg],
+                    None => "RequireFailed",
+                };
                 Ok(format!(
-                    "{}return Err(error!(CustomError::{}));\n",
-                    ind,
-                    to_pascal_case(error_name)
+                    "{ind}require!({}, CustomError::{name});\n",
+                    self.generate_expression(condition)?
                 ))
+            }
+            Statement::RevertWithError { error_name, args } => {
+                let error = self
+                    .custom_errors
+                    .iter()
+                    .find(|e| e.name == *error_name)
+                    .ok_or_else(|| {
+                        CodegenError::MissingElement(format!("Unknown error {error_name}"))
+                    })?;
+                if error.fields.len() != args.len() {
+                    return Err(CodegenError::InvalidState(format!(
+                        "Wrong argument count for {error_name}"
+                    )));
+                }
+                let mut output = String::new();
+                if !args.is_empty() {
+                    let fields = error
+                        .fields
+                        .iter()
+                        .map(|field| {
+                            let placeholder = match field.ty {
+                                SolanaType::Bytes
+                                | SolanaType::FixedBytes(_)
+                                | SolanaType::Array(..)
+                                | SolanaType::Vec(_)
+                                | SolanaType::Option(_)
+                                | SolanaType::Custom(_) => "{:?}",
+                                _ => "{}",
+                            };
+                            format!("{}={placeholder}", field.name)
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let values = args
+                        .iter()
+                        .map(|arg| self.generate_expression(arg))
+                        .collect::<Result<Vec<_>, _>>()?
+                        .join(", ");
+                    output.push_str(&format!(
+                        "{ind}msg!(\"{error_name}: {fields}\", {values});\n"
+                    ));
+                }
+                output.push_str(&format!(
+                    "{ind}return Err(error!(CustomError::{}));\n",
+                    to_pascal_case(error_name)
+                ));
+                Ok(output)
             }
             Statement::Delete(target) => {
                 // Check if this is a mapping access (delete closes the PDA)
@@ -1073,7 +1184,7 @@ use anchor_lang::prelude::*;
 
         // Generate user-defined enums
         for enum_def in &program.enums {
-            content.push_str("#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Default)]\n");
+            content.push_str("#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]\n");
             content.push_str(&format!("pub enum {} {{\n", to_pascal_case(&enum_def.name)));
             for (i, variant) in enum_def.variants.iter().enumerate() {
                 if i == 0 {
@@ -1086,7 +1197,8 @@ use anchor_lang::prelude::*;
 
         // Generate user-defined structs (before state account so they can be used as field types)
         for struct_def in &program.structs {
-            content.push_str("#[derive(AnchorSerialize, AnchorDeserialize, Clone, Default)]\n");
+            content
+                .push_str("#[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug, Default)]\n");
             content.push_str(&format!(
                 "pub struct {} {{\n",
                 to_pascal_case(&struct_def.name)
@@ -1441,7 +1553,7 @@ use anchor_lang::prelude::*;
         }
     }
 
-    fn generate_error_rs(&self, program: &SolanaProgram) -> Result<String, CodegenError> {
+    fn generate_error_rs(&self) -> String {
         let mut content = String::from(
             r#"//! Custom error definitions
 
@@ -1449,25 +1561,14 @@ use anchor_lang::prelude::*;
 
 #[error_code]
 pub enum CustomError {
-    #[msg("Requirement failed")]
-    RequireFailed,
-    #[msg("Invalid recipient account")]
-    InvalidRecipient,
 "#,
         );
 
-        // Add custom errors from the program
-        for error in &program.errors {
-            content.push_str(&format!(
-                "    #[msg(\"{}\")]\n    {},\n",
-                error.name,
-                to_pascal_case(&error.name)
-            ));
+        for (name, message) in &self.errors.variants {
+            content.push_str(&format!("    #[msg({message:?})]\n    {name},\n"));
         }
-
         content.push_str("}\n");
-
-        Ok(content)
+        content
     }
 
     fn generate_events_rs(&self, program: &SolanaProgram) -> Result<String, CodegenError> {
