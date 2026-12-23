@@ -680,6 +680,10 @@ fn lower_contract(
 
     for member in &all_members {
         if let ast::ContractMember::StateVar(var) = member {
+            // State initializers otherwise bypass expression lowering.
+            if let Some(ast::Expr::Literal(lit @ ast::Literal::Address(..))) = &var.initializer {
+                lower_literal(lit)?;
+            }
             let field_name = var.name.name.to_string();
 
             // Skip if already defined (child overrides parent)
@@ -1756,6 +1760,8 @@ fn lower_expr(
     }
 }
 
+pub(crate) const EVM_ADDRESS_ERROR: &str = "EVM address literals have no Solana equivalent; pass the account as a parameter or use a base58 pubkey";
+
 fn lower_literal(lit: &ast::Literal) -> Result<Expression, CodegenError> {
     match lit {
         ast::Literal::Bool(b, _) => Ok(Expression::Literal(Literal::Bool(*b))),
@@ -1767,7 +1773,10 @@ fn lower_literal(lit: &ast::Literal) -> Result<Expression, CodegenError> {
         }
         ast::Literal::String(s, _) => Ok(Expression::Literal(Literal::String(s.to_string()))),
         ast::Literal::HexString(s, _) => Ok(Expression::Literal(Literal::String(s.to_string()))),
-        ast::Literal::Address(s, _) => Ok(Expression::Literal(Literal::Pubkey(s.to_string()))),
+        ast::Literal::Address(_, span) => Err(CodegenError::UnsupportedFeature(format!(
+            "{EVM_ADDRESS_ERROR} at bytes {}..{}",
+            span.start, span.end
+        ))),
     }
 }
 

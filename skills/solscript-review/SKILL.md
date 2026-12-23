@@ -26,7 +26,6 @@ Do not deploy anything as part of a review. If the user asks for a deploy afterw
 | `return` inside `if`/`while` | `Ok(x)` without `return`; execution continues | #24 |
 | two or more modifiers, or modifier arguments | body runs once per modifier; arguments unbound | #20 |
 | inheritance | base constructors skipped, grandparents ignored, overloads dropped | #25 |
-| EVM address literal `0x...` | `Pubkey::default()` | #23 |
 | `uint256`/`int256` | `u128`/`i128`; larger values cannot be represented | #49 |
 | `require(c, "msg")`, custom error arguments | message and arguments dropped | #26 |
 | `build-bpf --llvm` | constants for `msg.sender`, timestamps; `++` dropped | #4 |
@@ -35,6 +34,7 @@ Any hit is a finding unless the generated Rust shows it is harmless. Quote the g
 
 ## 3. Solana account model (read `instructions.rs` and `lib.rs`)
 
+- Anchor code generation rejects 40-digit hexadecimal EVM addresses (#23). Check that any replacement account parameter is validated against the intended authority.
 - Who can call each instruction? Access control appears as `require!(... signer.key() == state.owner ...)`. Check every state-changing instruction has the check the Solidity source intended.
 - `initialize` (from the constructor): can anyone call it first and become owner? Is re-initialisation possible?
 - Mapping PDAs use `init_if_needed`. Check who pays rent, whether an entry can be re-initialised or closed to an attacker-chosen account (issue #7).

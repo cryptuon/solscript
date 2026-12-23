@@ -86,7 +86,7 @@ These generate Rust without an error, so check for them yourself. Do not write t
 - Early `return` inside `if`/`while` generates `Ok(x)` without `return` (issue #24).
 - Stacked modifiers run the body once per modifier, and modifier arguments are not bound (issue #20). Use at most one modifier with no arguments per function.
 - Inheritance: base constructors never run, grandparents are ignored, overloads are dropped (issue #25). Prefer one flat contract.
-- EVM address literals become the zero key (issue #23). Pass addresses in as parameters.
+- Anchor code generation rejects 40-digit hexadecimal EVM addresses (issue #23). Pass Solana public keys as `address` parameters.
 - `--llvm` (direct BPF) is a prototype: `msg.sender` and timestamps become constants (issue #4). Do not use it for anything you deploy.
 
 ## Porting a Solidity contract

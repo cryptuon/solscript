@@ -1047,10 +1047,9 @@ fn {}({}) -> {} {{
             Literal::Int(n) => Ok(format!("{}i128", n)),
             Literal::Uint(n) => Ok(format!("{}u128", n)),
             Literal::String(s) => Ok(format!("\"{}\"", s.replace('\"', "\\\""))),
-            Literal::Pubkey(s) => {
-                // For address literals, we'd need to parse or use a placeholder
-                Ok(format!("Pubkey::default() /* {} */", s))
-            }
+            Literal::Pubkey(_) => Err(CodegenError::UnsupportedFeature(
+                EVM_ADDRESS_ERROR.to_string(),
+            )),
             Literal::ZeroAddress => {
                 // address(0) - the zero/null address
                 Ok("Pubkey::default()".to_string())
@@ -1393,7 +1392,6 @@ use anchor_lang::prelude::*;
             // In account attributes, we reference accounts directly without ctx.accounts prefix
             Expression::MsgSender => Ok("signer.key()".to_string()),
             Expression::Var(name) => Ok(to_snake_case(name)),
-            Expression::Literal(Literal::Pubkey(s)) => Ok(format!("Pubkey::default() /* {} */", s)),
             Expression::Literal(Literal::ZeroAddress) => Ok("Pubkey::default()".to_string()),
             Expression::Literal(Literal::ZeroBytes(n)) => Ok(format!("[0u8; {}]", n)),
             Expression::StateAccess(field) => {
@@ -1799,4 +1797,21 @@ fn to_pascal_case(s: &str) -> String {
     }
 
     result
+}
+
+#[test]
+fn reject_pubkey_literals_in_direct_ir() {
+    let generator = RustGenerator::new();
+    let expr = Expression::Literal(Literal::Pubkey(
+        "0x1234567890abcdef1234567890abcdef12345678".into(),
+    ));
+    for result in [
+        generator.generate_expression(&expr),
+        generator.generate_key_seed_expr(&expr),
+    ] {
+        assert!(matches!(
+            result,
+            Err(CodegenError::UnsupportedFeature(message)) if message == EVM_ADDRESS_ERROR
+        ));
+    }
 }

@@ -87,10 +87,9 @@ address zero = address(0);  // Zero address
 
 // Comparison
 bool isOwner = owner == msg.sender;
-
-// Address literals (hex)
-address treasury = 0x1234567890abcdef...;
 ```
+
+A 20-byte EVM address literal cannot represent a 32-byte Solana public key. Pass the Solana public key as an `address` parameter.
 
 ## String
 
