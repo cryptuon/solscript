@@ -816,6 +816,115 @@ mod tests {
     }
 
     #[test]
+    fn test_inheritance_constructor_order() {
+        let rust = parse_and_generate(
+            r#"
+            contract Ownable { address public owner; constructor() { owner = msg.sender; } }
+            contract Vault is Ownable { uint64 public total; constructor() { total = 0; } }
+        "#,
+        )
+        .unwrap()
+        .lib_rs;
+        let init = rust.split_once("pub fn initialize").unwrap().1;
+        assert!(
+            init.find("state.owner = ctx.accounts.signer.key()")
+                .unwrap()
+                < init.find("state.total = 0").unwrap()
+        );
+    }
+
+    #[test]
+    fn test_inheritance_constructor_scope() {
+        let rust = parse_and_generate(
+            r#"
+            contract A { uint64 public x; constructor() { uint64 n = 1; x = n; } }
+            contract B is A { uint64 public y; constructor(uint64 n) { y = n; } }
+        "#,
+        )
+        .unwrap()
+        .lib_rs;
+        let (_, after_base) = rust.split_once("state.x = n;").unwrap();
+        assert!(after_base
+            .trim_start()
+            .strip_prefix('}')
+            .unwrap()
+            .trim_start()
+            .starts_with("ctx.accounts.state.y = n;"));
+    }
+
+    #[test]
+    fn test_inheritance_grandparent() {
+        let source = r#"
+            contract A {
+                uint64 public value;
+                constructor() { value = 7; }
+                modifier guarded() { require(value > 0, "empty"); _; }
+                function reset() public { value = 1; }
+            }
+            contract B is A {}
+            contract C is B {
+                function bump() public guarded { value += 1; }
+            }
+        "#;
+        let result = parse_and_generate(source).unwrap();
+        assert!(result.state_rs.contains("pub value: u64"));
+        assert!(result.lib_rs.contains("pub fn reset"));
+        assert!(result.lib_rs.contains("state.value = 7"));
+        solscript_typeck::typecheck(&solscript_parser::parse(source).unwrap(), source).unwrap();
+    }
+
+    #[test]
+    fn test_inheritance_overloads() {
+        for source in [
+            "contract A { function f(uint64 x) public {} function f(address y) public {} }",
+            "contract A { function f(uint64 x) public {} } contract B is A { function f(address y) public {} }",
+        ] {
+            let program = solscript_parser::parse(source).unwrap();
+            let errors = solscript_typeck::typecheck(&program, source).unwrap_err();
+            for error in [errors[0].to_string(), generate(&program).unwrap_err().to_string()] {
+                assert!(error.contains("f(uint64)") && error.contains("f(address)"), "{error}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_inheritance_diamond() {
+        let rust = parse_and_generate(r#"
+            contract A { uint64 public x; constructor() { x = 1; } function f(uint64 a) public { x = a; } }
+            contract B is A { constructor() { x = 2; } }
+            contract C is A { constructor() { x = 3; } }
+            contract D is B, C { function f(uint64 b) public { x = b; } }
+        "#).unwrap().lib_rs;
+        assert_eq!(rust.matches("state.x = 1").count(), 1);
+        assert!(rust.find("state.x = 1").unwrap() < rust.find("state.x = 2").unwrap());
+        assert!(rust.find("state.x = 2").unwrap() < rust.find("state.x = 3").unwrap());
+        assert_eq!(rust.matches("pub fn f(").count(), 1);
+        assert!(rust.contains("state.x = b"));
+    }
+
+    #[test]
+    fn test_inheritance_invalid_bases() {
+        for (source, message) in [
+            ("contract A is B {} contract B is A {}", "cycle"),
+            (
+                "contract A {} contract B is A {} contract C is B, A {}",
+                "linearize",
+            ),
+            (
+                "contract A { constructor(uint64 x) {} } contract B is A {}",
+                "constructor",
+            ),
+            (
+                "contract A {} contract B is A { constructor() A(1) {} }",
+                "constructor",
+            ),
+        ] {
+            let error = parse_and_generate(source).unwrap_err();
+            assert!(error.contains(message), "{error}");
+        }
+    }
+
+    #[test]
     fn test_inheritance() {
         let source = r#"
             contract Ownable {

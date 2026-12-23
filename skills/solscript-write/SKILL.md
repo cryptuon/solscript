@@ -85,7 +85,7 @@ These generate Rust without an error, so check for them yourself. Do not write t
 - `require` messages and custom error arguments are dropped (issue #26); every failed `require` is `RequireFailed`.
 - Early `return` inside `if`/`while` generates `Ok(x)` without `return` (issue #24).
 - Stacked modifiers run the body once per modifier, and modifier arguments are not bound (issue #20). Use at most one modifier with no arguments per function.
-- Inheritance: base constructors never run, grandparents are ignored, overloads are dropped (issue #25). Prefer one flat contract.
+- Use parameterless base constructors. Only the most-derived constructor can take arguments. Give overloaded functions distinct names.
 - EVM address literals become the zero key (issue #23). Pass addresses in as parameters.
 - `--llvm` (direct BPF) is a prototype: `msg.sender` and timestamps become constants (issue #4). Do not use it for anything you deploy.
 

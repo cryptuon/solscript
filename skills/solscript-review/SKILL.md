@@ -25,13 +25,14 @@ Do not deploy anything as part of a review. If the user asks for a deploy afterw
 | arithmetic that can overflow | wraps; overflow checks are off | #19 |
 | `return` inside `if`/`while` | `Ok(x)` without `return`; execution continues | #24 |
 | two or more modifiers, or modifier arguments | body runs once per modifier; arguments unbound | #20 |
-| inheritance | base constructors skipped, grandparents ignored, overloads dropped | #25 |
 | EVM address literal `0x...` | `Pubkey::default()` | #23 |
 | `uint256`/`int256` | `u128`/`i128`; larger values cannot be represented | #49 |
 | `require(c, "msg")`, custom error arguments | message and arguments dropped | #26 |
 | `build-bpf --llvm` | constants for `msg.sender`, timestamps; `++` dropped | #4 |
 
 Any hit is a finding unless the generated Rust shows it is harmless. Quote the generated line.
+
+For inheritance, verify that `initialize` runs each base constructor once before the derived body. Check inherited state and instructions against the full hierarchy.
 
 ## 3. Solana account model (read `instructions.rs` and `lib.rs`)
 
