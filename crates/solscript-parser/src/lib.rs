@@ -26,6 +26,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn solidity_pragmas() {
+        assert!(parse("pragma solidity ^0.9.0; contract C {}").is_ok());
+        assert!(parse("pragma solidity >=0.8.20 <0.10.0;").is_ok());
+        assert!(parse("pragma solidity >=;").is_err());
+        assert!(parse("pragma solidity ^0.9.0").is_err());
+    }
+
+    #[test]
     fn test_parse_empty_contract() {
         let source = r#"
             contract Empty {

@@ -19,7 +19,11 @@ use solscript_ast::Program;
 /// Type check a SolScript program
 pub fn typecheck(program: &Program, source: &str) -> Result<(), Vec<TypeError>> {
     let mut checker = TypeChecker::new(source.to_string());
-    checker.check_program(program)
+    let result = checker.check_program(program);
+    for warning in checker.warnings() {
+        eprintln!("warning: {warning}");
+    }
+    result
 }
 
 #[cfg(test)]
@@ -35,6 +39,44 @@ mod tests {
             }
         }
         result
+    }
+
+    #[test]
+    fn solidity_version_ranges() {
+        for (range, compatible) in [
+            ("^0.9.0", true),
+            (">=0.8.20 <0.10.0", true),
+            ("0.9.0", true),
+            ("^0.8.20 || =0.9.0", true),
+            ("^0.8.20", false),
+            (">=0.8.20 <0.9.0", false),
+            ("> 0.9.0", false),
+            ("0.8.20", false),
+        ] {
+            let source = format!("pragma solidity {range}; contract C {{}}");
+            let program = solscript_parser::parse(&source).unwrap();
+            let mut checker = TypeChecker::new(source);
+            checker.check_program(&program).unwrap();
+            assert_eq!(
+                checker.warnings().len(),
+                usize::from(!compatible),
+                "{range}"
+            );
+            if !compatible {
+                assert!(checker.warnings()[0].contains(range));
+                assert!(checker.warnings()[0].contains("0.9.0"));
+            }
+        }
+    }
+
+    #[test]
+    fn virtual_modifier_is_rejected() {
+        let errors = check("contract C { modifier m() virtual { _; } }").unwrap_err();
+        let message = errors[0].to_string();
+        assert!(
+            message.contains("virtual") && message.contains("Solidity 0.9"),
+            "{message}"
+        );
     }
 
     #[test]

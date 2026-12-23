@@ -15,10 +15,27 @@ Formal grammar specification for SolScript.
 
 ---
 
+## Solidity compatibility
+
+SolScript tracks **Solidity 0.9.0** for the subset it accepts. Version pragmas
+are optional. The checker compares each range with 0.9.0. The
+[Solidity 0.9.0 breaking changes](https://docs.soliditylang.org/en/v0.9.0/090-breaking-changes.html)
+disallow `virtual` on modifiers.
+
+| Source | Result |
+| --- | --- |
+| `pragma solidity ^0.9.0;` | Accepted |
+| `pragma solidity >=0.8.20 <0.10.0;` | Accepted |
+| `pragma solidity ^0.8.20;` | Warning because the range excludes 0.9.0 |
+| `modifier m() virtual { _; }` | Type error |
+
 ## Source File
 
 ```ebnf
-source_file = item*
+source_file = (pragma | item)*
+
+pragma = "pragma" "solidity" comparison+ ("||" comparison+)* ";"
+comparison = ("^" | "~" | "=" | ">=" | "<=" | ">" | "<")? DIGIT+ "." DIGIT+ "." DIGIT+
 
 item = contract_def
      | interface_def

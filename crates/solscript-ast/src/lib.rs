@@ -14,8 +14,23 @@ use smol_str::SmolStr;
 /// A complete SolScript program (compilation unit)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Program {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pragmas: Vec<SolidityPragma>,
     pub items: Vec<Item>,
     pub span: Span,
+}
+
+/// Each alternative is a conjunction of version comparisons.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SolidityPragma {
+    pub range: SmolStr,
+    pub alternatives: Vec<Vec<VersionConstraint>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VersionConstraint {
+    pub operator: SmolStr,
+    pub version: [u64; 3],
 }
 
 /// Top-level items
@@ -232,6 +247,8 @@ pub struct ConstructorDef {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModifierDef {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub virtual_span: Option<Span>,
     pub name: Ident,
     pub params: Vec<Param>,
     pub body: Block,

@@ -2,7 +2,16 @@
 // =======================================
 
 // Entry point
-program = { SOI ~ item* ~ EOI }
+program = { SOI ~ (pragma | item)* ~ EOI }
+
+pragma = { pragma_kw ~ solidity_kw ~ version_range ~ ";" }
+pragma_kw = @{ "pragma" ~ !ident_char }
+solidity_kw = @{ "solidity" ~ !ident_char }
+version_range = { version_group ~ ("||" ~ version_group)* }
+version_group = { version_constraint+ }
+version_constraint = { version_op? ~ version_number }
+version_op = { ">=" | "<=" | ">" | "<" | "=" | "^" | "~" }
+version_number = @{ ASCII_DIGIT+ ~ "." ~ ASCII_DIGIT+ ~ "." ~ ASCII_DIGIT+ }
 
 // Top-level items
 item = {
@@ -132,8 +141,9 @@ constructor_def = {
 
 modifier_def = {
     "modifier" ~ ident ~ ("(" ~ param_list? ~ ")")?
-  ~ modifier_block
+  ~ virtual_kw? ~ modifier_block
 }
+virtual_kw = @{ "virtual" ~ !ident_char }
 
 // Modifier block contains _ placeholder
 modifier_block = { "{" ~ modifier_stmt* ~ "}" }

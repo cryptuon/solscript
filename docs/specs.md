@@ -1,5 +1,17 @@
 # SolScript Language Specification
 
+## Solidity compatibility
+
+SolScript tracks **Solidity 0.9.0** for its supported syntax subset. A version
+pragma is optional. Both `pragma solidity ^0.9.0;` and
+`pragma solidity >=0.8.20 <0.10.0;` include the tracked version. A range
+that excludes it produces a warning and leaves the language rules unchanged.
+
+Of the [Solidity 0.9.0 breaking changes](https://docs.soliditylang.org/en/v0.9.0/090-breaking-changes.html),
+the modifier rule applies here. SolScript rejects `modifier m() virtual { _; }`.
+See the [compatibility table](../documentation/docs/reference/grammar.md#solidity-compatibility)
+for examples.
+
 ## 1. Features
 
 ### 1.1 Contract Structure

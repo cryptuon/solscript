@@ -8,6 +8,15 @@ use crate::types::Type;
 /// A type checking error
 #[derive(Error, Debug, Diagnostic)]
 pub enum TypeError {
+    #[error("Solidity 0.9 disallows `virtual` on modifiers")]
+    #[diagnostic(code(solscript::typeck::virtual_modifier))]
+    VirtualModifier {
+        #[label("remove `virtual`")]
+        span: SourceSpan,
+        #[source_code]
+        src: String,
+    },
+
     #[error("Type mismatch: expected `{expected}`, found `{found}`")]
     #[diagnostic(
         code(solscript::typeck::mismatch),
