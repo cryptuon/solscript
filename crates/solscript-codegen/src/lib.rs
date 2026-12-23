@@ -29,6 +29,11 @@ pub fn generate(program: &Program) -> Result<GeneratedProject, CodegenError> {
     generator.generate(&ir)
 }
 
+/// Generate a standalone Cargo package with an in-process LiteSVM integration test.
+pub fn generate_litesvm(program: &Program) -> Result<GeneratedProject, CodegenError> {
+    RustGenerator::new().generate_with_runner(&lower_to_ir(program)?, true)
+}
+
 /// A generated Anchor project
 #[derive(Debug)]
 pub struct GeneratedProject {
@@ -50,6 +55,8 @@ pub struct GeneratedProject {
     pub client_ts: String,
     /// TypeScript tests (tests.ts)
     pub tests_ts: String,
+    /// Rust integration test for standalone Cargo projects.
+    pub litesvm_test: Option<String>,
     /// Anchor IDL (idl.json)
     pub idl_json: String,
     /// package.json for the project
@@ -70,12 +77,15 @@ impl GeneratedProject {
         use std::fs;
 
         // Create directory structure
-        let programs_dir = dir.join("programs").join("solscript_program");
+        let programs_dir = if self.litesvm_test.is_some() {
+            dir.to_path_buf()
+        } else {
+            dir.join("programs").join("solscript_program")
+        };
         let src_dir = programs_dir.join("src");
         let app_dir = dir.join("app");
         let tests_dir = dir.join("tests");
         fs::create_dir_all(&src_dir)?;
-        fs::create_dir_all(&app_dir)?;
         fs::create_dir_all(&tests_dir)?;
 
         // Write Rust program files
@@ -85,6 +95,20 @@ impl GeneratedProject {
         fs::write(src_dir.join("error.rs"), &self.error_rs)?;
         fs::write(src_dir.join("events.rs"), &self.events_rs)?;
         fs::write(programs_dir.join("Cargo.toml"), &self.cargo_toml)?;
+        // Write Rust tests if any
+        if self.has_tests && !self.rust_tests.is_empty() {
+            fs::write(src_dir.join("tests.rs"), &self.rust_tests)?;
+        }
+
+        // Write README and .gitignore
+        fs::write(dir.join("README.md"), &self.readme)?;
+        fs::write(dir.join(".gitignore"), &self.gitignore)?;
+
+        if let Some(test) = &self.litesvm_test {
+            return fs::write(tests_dir.join("litesvm.rs"), test);
+        }
+
+        fs::create_dir_all(&app_dir)?;
         fs::write(dir.join("Anchor.toml"), &self.anchor_toml)?;
 
         // Write TypeScript client
@@ -93,11 +117,6 @@ impl GeneratedProject {
         // Write tests
         fs::write(tests_dir.join("program.test.ts"), &self.tests_ts)?;
 
-        // Write Rust tests if any
-        if self.has_tests && !self.rust_tests.is_empty() {
-            fs::write(src_dir.join("tests.rs"), &self.rust_tests)?;
-        }
-
         // Write IDL
         let target_dir = dir.join("target").join("idl");
         fs::create_dir_all(&target_dir)?;
@@ -105,10 +124,6 @@ impl GeneratedProject {
 
         // Write package.json
         fs::write(dir.join("package.json"), &self.package_json)?;
-
-        // Write README and .gitignore
-        fs::write(dir.join("README.md"), &self.readme)?;
-        fs::write(dir.join(".gitignore"), &self.gitignore)?;
 
         Ok(())
     }
@@ -122,6 +137,60 @@ mod tests {
         let program =
             solscript_parser::parse(source).map_err(|e| format!("Parse error: {:?}", e))?;
         generate(&program).map_err(|e| format!("Codegen error: {:?}", e))
+    }
+
+    #[test]
+    fn litesvm_counter() {
+        let program = solscript_parser::parse(include_str!(
+            "../../solscript-cli/templates/counter/main.sol"
+        ))
+        .unwrap();
+        let anchor = generate(&program).unwrap();
+        assert!(!anchor.cargo_toml.contains("litesvm"));
+        assert!(anchor.package_json.contains("anchor test"));
+
+        let project = generate_litesvm(&program).unwrap();
+        assert!(project.cargo_toml.contains("litesvm = \"=0.18.5\""));
+        assert!(!project.lib_rs.contains("declare_id!(\"111111"));
+        let test = project.litesvm_test.unwrap();
+        assert!(test.contains("target/deploy/counter.so"));
+        assert!(test.contains("CounterState::try_deserialize"));
+        assert!(test.contains("amount: Default::default()"));
+        let mut rest = test.as_str();
+        for step in [
+            "instruction::Initialize",
+            "instruction::Increment {",
+            "assert_eq!(counter.count, 1)",
+            "instruction::Decrement",
+            "instruction::IncrementBy",
+            "instruction::Reset",
+            "instruction::GetCount",
+        ] {
+            rest = rest
+                .split_once(step)
+                .unwrap_or_else(|| panic!("missing {step}"))
+                .1;
+        }
+    }
+
+    #[test]
+    fn litesvm_without_constructor() {
+        let program = solscript_parser::parse(
+            r#"
+            contract Store {
+                uint64 public value;
+                function setValue(uint64 next) public { value = next; }
+                function helper() internal {}
+            }
+        "#,
+        )
+        .unwrap();
+        let test = generate_litesvm(&program).unwrap().litesvm_test.unwrap();
+        assert!(test.contains("StoreState::DISCRIMINATOR"));
+        assert!(test.contains("svm.set_account("));
+        assert!(test.contains("instruction::SetValue { next: Default::default() }"));
+        assert!(!test.contains("instruction::Helper"));
+        assert!(!test.contains("instruction::Initialize"));
     }
 
     #[test]

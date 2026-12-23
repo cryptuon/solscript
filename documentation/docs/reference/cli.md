@@ -23,6 +23,7 @@ solscript build <FILE> [OPTIONS]
 
 **Options:**
 - `-o, --output <DIR>` - Output directory (default: `./output`)
+- `--test-runner <anchor|litesvm>` - Generate TypeScript tests for Anchor (default) or Rust tests for LiteSVM
 - `--no-color` - Disable colored output
 
 **Example:**
@@ -196,6 +197,14 @@ solscript new <NAME> [OPTIONS]
 **Options:**
 - `-t, --template <TEMPLATE>` - Template to use (default: counter)
 - `--list` - List available templates
+- `--test-runner <anchor|litesvm>` - Select the test runner (default: anchor)
+
+With `solscript new demo --template counter --test-runner litesvm`, the CLI also
+compiles the template into a Cargo package in `demo`. Run `cargo build-sbf`
+and then `cargo test` there with Solana platform tools and current stable Rust.
+The test loads the compiled program in-process without a validator. After editing
+`src/main.sol`, regenerate with `solscript build src/main.sol --test-runner litesvm -o .`.
+This replaces generated files including `tests/litesvm.rs`.
 
 **Available Templates:**
 

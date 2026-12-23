@@ -34,6 +34,14 @@ impl RustGenerator {
         &mut self,
         programs: &[SolanaProgram],
     ) -> Result<GeneratedProject, CodegenError> {
+        self.generate_with_runner(programs, false)
+    }
+
+    pub(crate) fn generate_with_runner(
+        &mut self,
+        programs: &[SolanaProgram],
+        litesvm: bool,
+    ) -> Result<GeneratedProject, CodegenError> {
         if programs.is_empty() {
             return Err(CodegenError::MissingElement(
                 "No deployable contracts found (abstract contracts cannot be deployed)".to_string(),
@@ -56,13 +64,35 @@ impl RustGenerator {
             }
         }
 
-        let lib_rs = self.generate_lib_rs(program)?;
+        // The default Anchor placeholder is the system program, which LiteSVM
+        // needs for account creation. Use a distinct local test address.
+        let program_id = if litesvm {
+            "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx"
+        } else {
+            "11111111111111111111111111111111"
+        };
+        let lib_rs = self.generate_lib_rs(program, program_id)?;
         let state_rs = self.generate_state_rs(program)?;
         let instructions_rs = self.generate_instructions_rs(program)?;
         let error_rs = self.generate_error_rs(program)?;
         let events_rs = self.generate_events_rs(program)?;
         let anchor_toml = self.generate_anchor_toml(program);
-        let cargo_toml = self.generate_cargo_toml(program);
+        let mut cargo_toml = self.generate_cargo_toml(program);
+        let litesvm_test = if litesvm {
+            cargo_toml.push_str(
+                r#"[dev-dependencies]
+litesvm = "=0.18.5"
+solana-account = "4.3"
+solana-instruction = "3.5"
+solana-keypair = "3.1"
+solana-signer = "3"
+solana-transaction = "4.1"
+"#,
+            );
+            Some(crate::test_gen::generate_litesvm_test(program)?)
+        } else {
+            None
+        };
 
         // Generate TypeScript client
         let mut ts_gen = crate::ts_gen::TypeScriptGenerator::new();
@@ -80,7 +110,26 @@ impl RustGenerator {
         let package_json = self.generate_package_json(program);
 
         // Generate README and .gitignore
-        let readme = self.generate_readme(program);
+        let readme = if litesvm {
+            format!(
+                r#"# {} LiteSVM tests
+
+Run `cargo build-sbf && cargo test` here with Solana platform tools and a
+current stable Rust toolchain. The Rust test in `tests/litesvm.rs` loads
+`target/deploy/{}.so` in-process without a validator or wallet. Adapt the
+default arguments and call order to your contract's preconditions.
+
+After editing the source, regenerate with
+`solscript build src/main.sol --test-runner litesvm -o .` (overwrites generated files).
+For the default Anchor runner, use `solscript build src/main.sol --test-runner anchor -o output`
+and run `anchor test` in `output` for TypeScript tests on a local validator.
+"#,
+                program.name,
+                to_snake_case(&program.name)
+            )
+        } else {
+            self.generate_readme(program)
+        };
         let gitignore = self.generate_gitignore();
 
         // Generate Rust tests from #[test] functions
@@ -97,6 +146,7 @@ impl RustGenerator {
             cargo_toml,
             client_ts,
             tests_ts,
+            litesvm_test,
             idl_json,
             package_json,
             readme,
@@ -151,7 +201,11 @@ impl RustGenerator {
         Ok(output)
     }
 
-    fn generate_lib_rs(&mut self, program: &SolanaProgram) -> Result<String, CodegenError> {
+    fn generate_lib_rs(
+        &mut self,
+        program: &SolanaProgram,
+        program_id: &str,
+    ) -> Result<String, CodegenError> {
         let name = to_snake_case(&program.name);
         let uses_token = program.instructions.iter().any(|i| i.uses_token_program);
 
@@ -178,7 +232,7 @@ pub use instructions::*;
 pub use error::*;
 // Events are accessed via events:: prefix to avoid name collisions
 
-declare_id!("11111111111111111111111111111111");
+declare_id!("{program_id}");
 
 {}
 
@@ -1697,6 +1751,10 @@ anchor build
 
 ### Test
 
+The default Anchor runner executes TypeScript tests on a local validator.
+For in-process Rust tests, regenerate with `solscript build <FILE> --test-runner litesvm`
+in a separate output directory and run `cargo build-sbf && cargo test` there.
+
 ```bash
 anchor test
 ```
@@ -1763,7 +1821,7 @@ dist/
 }
 
 // Helper functions
-fn to_snake_case(s: &str) -> String {
+pub(crate) fn to_snake_case(s: &str) -> String {
     let mut result = String::new();
     let mut prev_upper = false;
 

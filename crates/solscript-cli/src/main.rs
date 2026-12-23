@@ -14,6 +14,12 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum TestRunner {
+    Anchor,
+    Litesvm,
+}
+
 #[derive(Parser)]
 #[command(name = "solscript")]
 #[command(author, version, about = "SolScript compiler for Solana smart contracts", long_about = None)]
@@ -44,6 +50,10 @@ enum Commands {
         #[arg(short, long, default_value = "counter")]
         template: String,
 
+        /// Generate Anchor TypeScript tests or in-process Rust tests
+        #[arg(long, value_enum, default_value = "anchor")]
+        test_runner: TestRunner,
+
         /// List available templates
         #[arg(long)]
         list: bool,
@@ -73,6 +83,10 @@ enum Commands {
         /// Output directory for the generated Anchor project
         #[arg(short, long, default_value = "output")]
         output: PathBuf,
+
+        /// Generate Anchor TypeScript tests or in-process Rust tests
+        #[arg(long, value_enum, default_value = "anchor")]
+        test_runner: TestRunner,
     },
     /// Generate Rust/Anchor code without writing to disk
     Codegen {
@@ -221,10 +235,15 @@ fn main() -> Result<()> {
             name,
             template,
             list,
-        } => new_project(name, &template, list),
+            test_runner,
+        } => new_project(name, &template, list, test_runner),
         Commands::Check { file } => check_file(&file),
         Commands::Parse { file, format } => parse_file(&file, &format),
-        Commands::Build { file, output } => build_project(&file, &output),
+        Commands::Build {
+            file,
+            output,
+            test_runner,
+        } => build_project(&file, &output, test_runner),
         Commands::Codegen { file } => codegen_file(&file),
         Commands::Fmt { files, check } => format_files(&files, check),
         Commands::Watch {
@@ -326,7 +345,7 @@ fn parse_file(path: &Path, format: &str) -> Result<()> {
     }
 }
 
-fn build_project(file: &Path, output: &Path) -> Result<()> {
+fn build_project(file: &Path, output: &Path, test_runner: TestRunner) -> Result<()> {
     let source = std::fs::read_to_string(file)
         .into_diagnostic()
         .wrap_err_with(|| format!("Failed to read file: {}", file.display()))?;
@@ -354,8 +373,11 @@ fn build_project(file: &Path, output: &Path) -> Result<()> {
     println!("✓ Type checked successfully");
 
     // Generate code
-    let generated = solscript_codegen::generate(&program)
-        .map_err(|e| miette::miette!("Codegen error: {:?}", e))?;
+    let generated = match test_runner {
+        TestRunner::Anchor => solscript_codegen::generate(&program),
+        TestRunner::Litesvm => solscript_codegen::generate_litesvm(&program),
+    }
+    .map_err(|e| miette::miette!("Codegen error: {:?}", e))?;
 
     // Write to output directory
     generated
@@ -367,6 +389,10 @@ fn build_project(file: &Path, output: &Path) -> Result<()> {
     println!();
     println!("To build the Solana program:");
     println!("  cd {}", output.display());
+    if matches!(test_runner, TestRunner::Litesvm) {
+        println!("  cargo build-sbf && cargo test");
+        return Ok(());
+    }
     println!("  anchor build");
     println!();
     println!("To deploy:");
@@ -743,7 +769,12 @@ fn deploy_program(
 
 // ============ Project Creation ============
 
-fn new_project(name: Option<String>, template_id: &str, list_only: bool) -> Result<()> {
+fn new_project(
+    name: Option<String>,
+    template_id: &str,
+    list_only: bool,
+    test_runner: TestRunner,
+) -> Result<()> {
     // If --list flag is set, show available templates
     if list_only {
         return list_templates();
@@ -764,7 +795,7 @@ fn new_project(name: Option<String>, template_id: &str, list_only: bool) -> Resu
         )
     })?;
 
-    create_project_from_template(&name, template)
+    create_project_from_template(&name, template, test_runner)
 }
 
 fn list_templates() -> Result<()> {
@@ -798,7 +829,11 @@ fn list_templates() -> Result<()> {
     Ok(())
 }
 
-fn create_project_from_template(name: &str, template: &templates::Template) -> Result<()> {
+fn create_project_from_template(
+    name: &str,
+    template: &templates::Template,
+    test_runner: TestRunner,
+) -> Result<()> {
     let project_dir = PathBuf::from(name);
 
     // Check if directory already exists
@@ -854,6 +889,20 @@ fn create_project_from_template(name: &str, template: &templates::Template) -> R
         .into_diagnostic()
         .wrap_err("Failed to write config file")?;
 
+    if matches!(test_runner, TestRunner::Litesvm) {
+        return build_project(&src_dir.join("main.sol"), &project_dir, test_runner);
+    }
+
+    let readme_content = format!(
+        r#"{readme_content}
+## Test runners
+
+Use `solscript build src/main.sol` and run `anchor test` in `output` for TypeScript
+tests on a local validator. For in-process Rust tests, use
+`solscript build src/main.sol --test-runner litesvm -o svm` and run
+`cargo build-sbf && cargo test` in `svm`.
+"#
+    );
     fs::write(project_dir.join("README.md"), &readme_content)
         .into_diagnostic()
         .wrap_err("Failed to write README.md")?;
@@ -890,7 +939,12 @@ fn init_project(name: &str, minimal: bool) -> Result<()> {
 
     // Map to new command
     let template_id = if minimal { "simple" } else { "counter" };
-    new_project(Some(name.to_string()), template_id, false)
+    new_project(
+        Some(name.to_string()),
+        template_id,
+        false,
+        TestRunner::Anchor,
+    )
 }
 
 fn to_pascal_case(s: &str) -> String {
