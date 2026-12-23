@@ -236,6 +236,9 @@ stmt = {
   | return_stmt
   | if_stmt
   | while_stmt
+  | do_while_stmt
+  | break_stmt
+  | continue_stmt
   | for_stmt
   | emit_stmt
   | require_stmt
@@ -266,8 +269,13 @@ expr_stmt = { expr ~ ";" }
 stmt_body = { block | stmt }
 else_kw = @{ "else" ~ !ident_char }
 if_stmt = { "if" ~ "(" ~ expr ~ ")" ~ stmt_body ~ (else_kw ~ (if_stmt | stmt_body))? }
+do_kw = @{ "do" ~ !ident_char }
+do_while_stmt = { do_kw ~ stmt_body ~ "while" ~ "(" ~ expr ~ ")" ~ ";" }
+break_stmt = { "break" ~ ";" }
+continue_stmt = { "continue" ~ ";" }
 while_stmt = { "while" ~ "(" ~ expr ~ ")" ~ stmt_body }
-for_stmt = { "for" ~ "(" ~ for_init? ~ ";" ~ expr? ~ ";" ~ expr? ~ ")" ~ stmt_body }
+for_stmt = { "for" ~ "(" ~ for_init? ~ ";" ~ expr? ~ ";" ~ for_update? ~ ")" ~ stmt_body }
+for_update = { expr }
 for_init = { var_decl_stmt_no_semi | expr }
 var_decl_stmt_no_semi = { type_expr ~ storage_location? ~ ident ~ ("=" ~ expr)? }
 
@@ -390,7 +398,7 @@ ident_char = { ASCII_ALPHANUMERIC | "_" }
 // Keywords - note: type names (uint256, address, etc.) are NOT keywords
 // They are valid identifiers recognized by the type checker
 keyword = @{
-    ("abstract" | "block" | "calldata" | "constructor" | "contract" | "delete" | "else" | "emit" | "enum"
+    ("abstract" | "block" | "break" | "calldata" | "constructor" | "continue" | "contract" | "delete" | "do" | "else" | "emit" | "enum"
   | "error" | "event" | "external" | "false" | "for" | "function" | "if" | "import"
   | "indexed" | "interface" | "internal" | "is" | "mapping" | "memory" | "modifier"
   | "msg" | "new" | "payable" | "private" | "public" | "pure" | "require" | "returns"

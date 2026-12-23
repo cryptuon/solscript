@@ -431,6 +431,16 @@ fn {}({}) -> {} {{
     }
 
     fn generate_statement(&self, stmt: &Statement, indent: usize) -> Result<String, CodegenError> {
+        self.generate_statement_in_loop(stmt, indent, 0, false)
+    }
+
+    fn generate_statement_in_loop(
+        &self,
+        stmt: &Statement,
+        indent: usize,
+        depth: usize,
+        labelled: bool,
+    ) -> Result<String, CodegenError> {
         let ind = "    ".repeat(indent);
 
         match stmt {
@@ -439,14 +449,14 @@ fn {}({}) -> {} {{
                 let ty_str = self.type_to_rust(ty);
                 match value {
                     Some(expr) => Ok(format!(
-                        "{}let {}: {} = {};\n",
+                        "{}let mut {}: {} = {};\n",
                         ind,
                         name,
                         ty_str,
                         self.generate_expression(expr)?
                     )),
                     None => Ok(format!(
-                        "{}let {}: {} = Default::default();\n",
+                        "{}let mut {}: {} = Default::default();\n",
                         ind, name, ty_str
                     )),
                 }
@@ -464,58 +474,105 @@ fn {}({}) -> {} {{
             } => {
                 let mut result = format!("{}if {} {{\n", ind, self.generate_expression(condition)?);
                 for s in then_block {
-                    result.push_str(&self.generate_statement(s, indent + 1)?);
+                    result.push_str(&self.generate_statement_in_loop(
+                        s,
+                        indent + 1,
+                        depth,
+                        labelled,
+                    )?);
                 }
                 result.push_str(&format!("{}}}", ind));
 
                 if let Some(else_stmts) = else_block {
                     result.push_str(" else {\n");
                     for s in else_stmts {
-                        result.push_str(&self.generate_statement(s, indent + 1)?);
+                        result.push_str(&self.generate_statement_in_loop(
+                            s,
+                            indent + 1,
+                            depth,
+                            labelled,
+                        )?);
                     }
                     result.push_str(&format!("{}}}", ind));
                 }
                 result.push('\n');
                 Ok(result)
             }
+            Statement::Break | Statement::Continue => {
+                let is_break = matches!(stmt, Statement::Break);
+                if labelled {
+                    let target = if is_break { 'l' } else { 'b' };
+                    Ok(format!("{ind}break '{target}{};\n", depth - 1))
+                } else if depth > 0 {
+                    let keyword = if is_break { "break" } else { "continue" };
+                    Ok(format!("{ind}{keyword};\n"))
+                } else {
+                    Err(CodegenError::UnsupportedFeature(
+                        "loop control outside a loop".into(),
+                    ))
+                }
+            }
             Statement::While { condition, body } => {
                 let mut result =
                     format!("{}while {} {{\n", ind, self.generate_expression(condition)?);
                 for s in body {
-                    result.push_str(&self.generate_statement(s, indent + 1)?);
+                    result.push_str(&self.generate_statement_in_loop(
+                        s,
+                        indent + 1,
+                        depth + 1,
+                        false,
+                    )?);
                 }
-                result.push_str(&format!("{}}}\n", ind));
+                result.push_str(&format!("{ind}}}\n"));
                 Ok(result)
             }
-            Statement::For {
-                init,
-                condition,
-                update,
-                body,
-            } => {
+            Statement::For { body, .. } | Statement::DoWhile { body, .. } => {
                 let mut result = String::new();
-
-                // For loops become while loops in Rust
-                if let Some(init_stmt) = init {
-                    result.push_str(&self.generate_statement(init_stmt, indent)?);
+                if let Statement::For {
+                    init: Some(init), ..
+                } = stmt
+                {
+                    result.push_str(&self.generate_statement(init, indent)?);
                 }
-
-                let cond = match condition {
-                    Some(c) => self.generate_expression(c)?,
-                    None => "true".to_string(),
+                let header = match stmt {
+                    Statement::For {
+                        condition: Some(cond),
+                        ..
+                    } => format!("while {}", self.generate_expression(cond)?),
+                    _ => "loop".to_string(),
                 };
-
-                result.push_str(&format!("{}while {} {{\n", ind, cond));
-
+                // A continue exits just the body so the update or post-test still runs.
+                result.push_str(&format!(
+                    "{ind}'l{depth}: {header} {{\n{ind}    'b{depth}: {{\n"
+                ));
                 for s in body {
-                    result.push_str(&self.generate_statement(s, indent + 1)?);
+                    result.push_str(&self.generate_statement_in_loop(
+                        s,
+                        indent + 2,
+                        depth + 1,
+                        true,
+                    )?);
                 }
-
-                if let Some(upd) = update {
-                    result.push_str(&format!("{}    {};\n", ind, self.generate_expression(upd)?));
+                result.push_str(&format!("{ind}    }}\n"));
+                match stmt {
+                    Statement::For {
+                        update: Some(update),
+                        ..
+                    } => {
+                        result.push_str(&format!(
+                            "{ind}    {};\n",
+                            self.generate_expression(update)?
+                        ));
+                    }
+                    Statement::DoWhile { condition, .. } => {
+                        result.push_str(&format!(
+                            "{ind}    if !({}) {{ break 'l{depth}; }}\n",
+                            self.generate_expression(condition)?
+                        ));
+                    }
+                    _ => {}
                 }
-
-                result.push_str(&format!("{}}}\n", ind));
+                result.push_str(&format!("{ind}}}\n"));
                 Ok(result)
             }
             Statement::Return(expr) => match expr {
@@ -1045,7 +1102,7 @@ fn {}({}) -> {} {{
         match lit {
             Literal::Bool(b) => Ok(b.to_string()),
             Literal::Int(n) => Ok(format!("{}i128", n)),
-            Literal::Uint(n) => Ok(format!("{}u128", n)),
+            Literal::Uint(n) => Ok(n.to_string()),
             Literal::String(s) => Ok(format!("\"{}\"", s.replace('\"', "\\\""))),
             Literal::Pubkey(s) => {
                 // For address literals, we'd need to parse or use a placeholder

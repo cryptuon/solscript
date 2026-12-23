@@ -205,6 +205,12 @@ pub enum Statement {
         then_block: Vec<Statement>,
         else_block: Option<Vec<Statement>>,
     },
+    Break,
+    Continue,
+    DoWhile {
+        condition: Expression,
+        body: Vec<Statement>,
+    },
     While {
         condition: Expression,
         body: Vec<Statement>,
@@ -925,12 +931,11 @@ fn body_contains_selfdestruct(stmts: &[Statement]) -> bool {
                     }
                 }
             }
-            Statement::While { body, .. } => {
-                if body_contains_selfdestruct(body) {
-                    return true;
-                }
-            }
-            Statement::For { body, .. } if body_contains_selfdestruct(body) => {
+            Statement::While { body, .. }
+            | Statement::DoWhile { body, .. }
+            | Statement::For { body, .. }
+                if body_contains_selfdestruct(body) =>
+            {
                 return true;
             }
             _ => {}
@@ -1157,6 +1162,12 @@ fn lower_stmt(
                 .transpose()?,
         )),
         ast::Stmt::If(i) => lower_if_stmt(i, ctx, collector),
+        ast::Stmt::Break(_) => Ok(Statement::Break),
+        ast::Stmt::Continue(_) => Ok(Statement::Continue),
+        ast::Stmt::DoWhile(w) => Ok(Statement::DoWhile {
+            condition: lower_expr(&w.condition, ctx, collector)?,
+            body: lower_block(&w.body, ctx, collector)?,
+        }),
         ast::Stmt::While(w) => Ok(Statement::While {
             condition: lower_expr(&w.condition, ctx, collector)?,
             body: lower_block(&w.body, ctx, collector)?,

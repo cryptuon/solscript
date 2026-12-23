@@ -308,6 +308,17 @@ mod tests {
     }
 
     #[test]
+    fn test_loop_control_outside_loop() {
+        for keyword in ["break", "continue"] {
+            let errors = check(&format!("contract C {{ function f() public {{ while (true) break; if (true) {keyword}; }} }}")).unwrap_err();
+            assert_eq!(errors.len(), 1);
+            assert!(
+                matches!(errors[0], TypeError::OutsideLoop { keyword: found, .. } if found == keyword)
+            );
+        }
+    }
+
+    #[test]
     fn test_while_loop() {
         let result = check(
             r#"

@@ -70,7 +70,7 @@ contract Counter {
 - No `new`, multi-dimensional arrays, or `bytesN` above 32 ("unsupported feature").
 - No conditional expressions: `a ? b : c` fails with a confusing "Type mismatch: expected `bool`, found `()`". Use `if`/`else`.
 - No `pragma solidity` (issue #27) and no `import` resolution (issue #28): one contract file, no pragma line.
-- No literal units (`1 days`, `1 ether`; issue #21), no `keccak256`/`sha256` (issue #36), no `abi.*` (issue #37), no `type(T).max` (issue #38), no named struct construction `S({a: 1})` (issue #39), no `unchecked` (issue #33), no `receive`/`fallback`/`payable` (issue #34), no `break`/`continue` (issue #30), no `constant`/`immutable` or state initialisers (issue #32).
+- No literal units (`1 days`, `1 ether`; issue #21), no `keccak256`/`sha256` (issue #36), no `abi.*` (issue #37), no `type(T).max` (issue #38), no named struct construction `S({a: 1})` (issue #39), no `unchecked` (issue #33), no `receive`/`fallback`/`payable` (issue #34), no `constant`/`immutable` or state initialisers (issue #32).
 - The docs list some of these as available (issue #44). The compiler is the authority: if `codegen` rejects it, it is not supported.
 
 ## Pitfalls: code that compiles but is wrong
