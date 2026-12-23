@@ -11,6 +11,27 @@ use crate::types::{
     ModifierType, NamedType, PrimitiveType, StructDef, Type, TypeDef, TypeVar,
 };
 
+const SOLIDITY_VERSION: [u64; 3] = [0, 9, 0];
+
+fn matches_version(constraint: &ast::VersionConstraint) -> bool {
+    let target = SOLIDITY_VERSION;
+    let version = constraint.version;
+    match constraint.operator.as_str() {
+        "=" => target == version,
+        ">" => target > version,
+        ">=" => target >= version,
+        "<" => target < version,
+        "<=" => target <= version,
+        "~" => target >= version && target[..2] == version[..2],
+        "^" => {
+            // A caret fixes all components through the first nonzero one.
+            let fixed = version.iter().position(|&n| n != 0).unwrap_or(2);
+            target >= version && target[..=fixed] == version[..=fixed]
+        }
+        _ => false,
+    }
+}
+
 /// The type checker
 pub struct TypeChecker {
     /// Symbol table
@@ -21,6 +42,7 @@ pub struct TypeChecker {
     next_type_var: u32,
     /// Collected errors
     errors: Vec<TypeError>,
+    warnings: Vec<String>,
     /// Current return type (when in a function)
     return_type: Option<Type>,
     /// Current self type (when in a contract)
@@ -36,14 +58,35 @@ impl TypeChecker {
             source,
             next_type_var: 0,
             errors: Vec::new(),
+            warnings: Vec::new(),
             return_type: None,
             self_type: None,
             contracts: std::collections::HashMap::new(),
         }
     }
 
+    /// Non-fatal diagnostics from the last program checked.
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
+    }
+
     /// Check a program
     pub fn check_program(&mut self, program: &ast::Program) -> Result<(), Vec<TypeError>> {
+        self.warnings.clear();
+        for pragma in &program.pragmas {
+            if !pragma
+                .alternatives
+                .iter()
+                .any(|group| group.iter().all(matches_version))
+            {
+                let [major, minor, patch] = SOLIDITY_VERSION;
+                self.warnings.push(format!(
+                    "pragma solidity {} excludes Solidity {major}.{minor}.{patch}, which SolScript tracks",
+                    pragma.range
+                ));
+            }
+        }
+
         // First pass: collect all type definitions
         for item in &program.items {
             self.collect_type_def(item);
@@ -625,6 +668,12 @@ impl TypeChecker {
     }
 
     fn check_modifier_def(&mut self, m: &ast::ModifierDef) {
+        if let Some(span) = m.virtual_span {
+            self.error(TypeError::VirtualModifier {
+                span: (span.start, span.len()).into(),
+                src: self.source.clone(),
+            });
+        }
         self.return_type = Some(Type::Unit);
 
         self.symbols.push_scope(ScopeKind::Function);

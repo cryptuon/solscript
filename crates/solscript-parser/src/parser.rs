@@ -18,6 +18,7 @@ pub fn parse_program(source: &str) -> Result<Program, ParseError> {
         err
     })?;
 
+    let mut pragmas = Vec::new();
     let mut items = Vec::new();
     let mut span = Span::dummy();
 
@@ -27,6 +28,10 @@ pub fn parse_program(source: &str) -> Result<Program, ParseError> {
 
     for pair in program_pair.into_inner() {
         match pair.as_rule() {
+            Rule::pragma => {
+                let range = pair.into_inner().next_back().unwrap();
+                pragmas.push(parse_version_range(range, source)?);
+            }
             Rule::item => {
                 let item = parse_item(pair.into_inner().next().unwrap())?;
                 items.push(item);
@@ -36,7 +41,41 @@ pub fn parse_program(source: &str) -> Result<Program, ParseError> {
         }
     }
 
-    Ok(Program { items, span })
+    Ok(Program {
+        pragmas,
+        items,
+        span,
+    })
+}
+
+fn parse_version_range(pair: Pair, source: &str) -> Result<SolidityPragma, ParseError> {
+    let range = pair.as_str().trim().into();
+    let mut alternatives = Vec::new();
+    for group in pair.into_inner() {
+        let mut constraints = Vec::new();
+        for constraint in group.into_inner() {
+            let mut parts = constraint.into_inner();
+            let number = parts.next_back().unwrap();
+            let operator = parts.next().map_or("=", |op| op.as_str()).into();
+            let mut version = [0; 3];
+            for (component, digits) in version.iter_mut().zip(number.as_str().split('.')) {
+                *component = digits.parse().map_err(|_| {
+                    let span = span_from_pair(&number);
+                    ParseError::syntax(
+                        "version component too large",
+                        (span.start, span.end),
+                        source,
+                    )
+                })?;
+            }
+            constraints.push(VersionConstraint { operator, version });
+        }
+        alternatives.push(constraints);
+    }
+    Ok(SolidityPragma {
+        range,
+        alternatives,
+    })
 }
 
 fn span_from_pair(pair: &Pair) -> Span {
@@ -233,6 +272,7 @@ fn parse_constructor(pair: Pair) -> Result<ConstructorDef, ParseError> {
 }
 
 fn parse_modifier_def(pair: Pair) -> Result<ModifierDef, ParseError> {
+    let mut virtual_span = None;
     let span = span_from_pair(&pair);
     let mut name = None;
     let mut params = Vec::new();
@@ -242,12 +282,14 @@ fn parse_modifier_def(pair: Pair) -> Result<ModifierDef, ParseError> {
         match inner.as_rule() {
             Rule::ident => name = Some(parse_ident(inner)),
             Rule::param_list => params = parse_param_list(inner)?,
+            Rule::virtual_kw => virtual_span = Some(span_from_pair(&inner)),
             Rule::modifier_block => body = Some(parse_modifier_block(inner)?),
             _ => {}
         }
     }
 
     Ok(ModifierDef {
+        virtual_span,
         name: name.unwrap(),
         params,
         body: body.unwrap(),

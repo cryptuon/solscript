@@ -70,7 +70,7 @@ contract Counter {
 - No multiple return values, tuples or destructuring (issue #35): return one value, or a struct.
 - No `new`, multi-dimensional arrays, or `bytesN` above 32 ("unsupported feature").
 - No conditional expressions: `a ? b : c` fails with a confusing "Type mismatch: expected `bool`, found `()`". Use `if`/`else`.
-- No `pragma solidity` (issue #27) and no `import` resolution (issue #28): one contract file, no pragma line.
+- Keep optional `pragma solidity` lines. Ranges excluding 0.9.0 warn. Remove `virtual` from modifiers. Inline imports because SolScript lacks import resolution (issue #28).
 - No literal units (`1 days`, `1 ether`; issue #21), no `keccak256`/`sha256` (issue #36), no `abi.*` (issue #37), no `type(T).max` (issue #38), no named struct construction `S({a: 1})` (issue #39), no `unchecked` (issue #33), no `receive`/`fallback`/`payable` (issue #34), no `break`/`continue` (issue #30), no `constant`/`immutable` or state initialisers (issue #32).
 - The docs list some of these as available (issue #44). The compiler is the authority: if `codegen` rejects it, it is not supported.
 
@@ -91,7 +91,7 @@ These generate Rust without an error, so check for them yourself. Do not write t
 
 ## Porting a Solidity contract
 
-1. Strip the `pragma` and `import` lines; inline what the imports provided.
+1. Inline imported definitions and remove the `import` lines.
 2. Run `solscript codegen` and fix errors in order, using the lists above.
 3. Rewrite anything in "compiles but is wrong" before going further.
 4. Re-think value flows: there is no `msg.value`, no `payable`, no `receive`. Token movement is explicit (SPL Token via CPI or direct SOL transfer).

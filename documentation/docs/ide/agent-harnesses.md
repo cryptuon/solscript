@@ -102,7 +102,7 @@ harnesses without the skills, this is the short form of `solscript-write`:
 - Check every change with `solscript codegen <file.sol>` (no files written; exit 1 on error).
   `solscript check` only parses. After `solscript build <file.sol> -o out`, run `cargo check` in
   `out/programs/solscript_program`.
-- Braces on every `if`/`else`/`while`/`for` body. No `pragma`, `import`, tuples, multiple returns,
+- Braces on every `if`/`else`/`while`/`for` body. No `import` resolution, tuples, multiple returns,
   ternaries, literal units (`1 days`), `keccak256`, `abi.*`. Use `uint256` for integers that meet
   literals (`uint64` + literal generates Rust that does not compile, #22).
 - Never use `x++`/`x--` (negation), `**` (multiplication) or `msg.value` (always 0). Overflow wraps:
