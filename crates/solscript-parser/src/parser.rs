@@ -925,6 +925,9 @@ fn parse_stmt(pair: Pair) -> Result<Stmt, ParseError> {
         Rule::var_decl_stmt => Ok(Stmt::VarDecl(parse_var_decl_stmt(inner)?)),
         Rule::return_stmt => Ok(Stmt::Return(parse_return_stmt(inner)?)),
         Rule::if_stmt => Ok(Stmt::If(parse_if_stmt(inner)?)),
+        Rule::break_stmt => Ok(Stmt::Break(span_from_pair(&inner))),
+        Rule::continue_stmt => Ok(Stmt::Continue(span_from_pair(&inner))),
+        Rule::do_while_stmt => Ok(Stmt::DoWhile(parse_while_stmt(inner)?)),
         Rule::while_stmt => Ok(Stmt::While(parse_while_stmt(inner)?)),
         Rule::for_stmt => Ok(Stmt::For(parse_for_stmt(inner)?)),
         Rule::emit_stmt => Ok(Stmt::Emit(parse_emit_stmt(inner)?)),
@@ -1034,8 +1037,6 @@ fn parse_for_stmt(pair: Pair) -> Result<ForStmt, ParseError> {
     let mut update = None;
     let mut body = None;
 
-    let mut expr_count = 0;
-
     for inner in pair.into_inner() {
         match inner.as_rule() {
             Rule::for_init => {
@@ -1050,14 +1051,8 @@ fn parse_for_stmt(pair: Pair) -> Result<ForStmt, ParseError> {
                     _ => {}
                 }
             }
-            Rule::expr => {
-                if expr_count == 0 {
-                    condition = Some(parse_expr(inner)?);
-                } else {
-                    update = Some(parse_expr(inner)?);
-                }
-                expr_count += 1;
-            }
+            Rule::expr => condition = Some(parse_expr(inner)?),
+            Rule::for_update => update = Some(parse_expr(inner.into_inner().next().unwrap())?),
             Rule::stmt_body => body = Some(parse_stmt_body(inner)?),
             _ => {}
         }

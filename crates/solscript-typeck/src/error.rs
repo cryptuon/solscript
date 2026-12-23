@@ -171,6 +171,16 @@ pub enum TypeError {
         src: String,
     },
 
+    #[error("`{keyword}` outside a loop")]
+    #[diagnostic(code(solscript::typeck::outside_loop))]
+    OutsideLoop {
+        keyword: &'static str,
+        #[label("only allowed inside a loop")]
+        span: SourceSpan,
+        #[source_code]
+        src: String,
+    },
+
     #[error("Missing return value")]
     #[diagnostic(
         code(solscript::typeck::missing_return),

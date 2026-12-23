@@ -457,6 +457,65 @@ mod tests {
     }
 
     #[test]
+    fn test_loop_control_codegen() {
+        let source = r#"
+            contract Loops {
+                uint64 public hits;
+                function f() public {
+                    for (uint64 i = 0; i < 10; i += 1) {
+                        if (i == 2) { continue; }
+                        if (i == 5) { break; }
+                        hits += 1;
+                    }
+                    uint64 j = 0;
+                    do { j += 1; } while (j < 3);
+                }
+            }
+        "#;
+        let program = solscript_parser::parse(source).unwrap();
+        solscript_typeck::typecheck(&program, source).unwrap();
+        let rust = generate(&program).unwrap().lib_rs;
+        let code = rust.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            code.contains(concat!(
+                "let mut i: u64 = 0; 'l0: while (i < 10) { 'b0: { ",
+                "if (i == 2) { break 'b0; } if (i == 5) { break 'l0; } ",
+                "ctx.accounts.state.hits = (ctx.accounts.state.hits + 1); ",
+                "} i = (i + 1); }"
+            )),
+            "{rust}"
+        );
+        assert!(code.contains(
+            "let mut j: u64 = 0; 'l0: loop { 'b0: { j = (j + 1); } if !((j < 3)) { break 'l0; } }"
+        ), "{rust}");
+    }
+
+    #[test]
+    fn test_nested_loop_control() {
+        let rust = parse_and_generate(
+            "contract C { function f() public {
+            uint64 i = 0;
+            for (;; i += 1) {
+                do { if (true) continue; break; } while (false);
+                while (true) { continue; break; }
+                continue;
+            }
+        } }",
+        )
+        .unwrap()
+        .lib_rs;
+        let code = rust.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            code.contains(concat!(
+                "'l0: loop { 'b0: { 'l1: loop { 'b1: { if true { ",
+                "break 'b1; } break 'l1; } if !(false) { break 'l1; } } ",
+                "while true { continue; break; } break 'b0; } i = (i + 1);"
+            )),
+            "{rust}"
+        );
+    }
+
+    #[test]
     fn test_for_loop_codegen() {
         let source = r#"
             contract ForLoopTest {
@@ -713,9 +772,9 @@ mod tests {
 
         let result = parse_and_generate(source).unwrap();
 
-        assert!(result.lib_rs.contains("let temp1"));
-        assert!(result.lib_rs.contains("let temp2"));
-        assert!(result.lib_rs.contains("let sum"));
+        assert!(result.lib_rs.contains("let mut temp1"));
+        assert!(result.lib_rs.contains("let mut temp2"));
+        assert!(result.lib_rs.contains("let mut sum"));
     }
 
     #[test]
