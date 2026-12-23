@@ -207,25 +207,16 @@ impl IdlGenerator {
     }
 
     fn generate_errors(&self, ir: &SolanaProgram) -> Result<Vec<IdlError>, CodegenError> {
-        let mut errors = Vec::new();
-
-        // Built-in error
-        errors.push(IdlError {
-            code: 6000,
-            name: "RequireFailed".to_string(),
-            msg: "Requirement failed".to_string(),
-        });
-
-        // Custom errors
-        for (i, error) in ir.errors.iter().enumerate() {
-            errors.push(IdlError {
-                code: 6001 + i as u32,
-                name: error.name.clone(),
-                msg: error.name.clone(),
-            });
-        }
-
-        Ok(errors)
+        Ok(crate::rust_gen::AnchorErrors::new(ir)
+            .variants
+            .into_iter()
+            .enumerate()
+            .map(|(i, (name, msg))| IdlError {
+                code: 6000 + i as u32,
+                name,
+                msg,
+            })
+            .collect())
     }
 
     fn solana_type_to_idl_type(&self, ty: &SolanaType) -> IdlType {

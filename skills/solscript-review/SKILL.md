@@ -28,7 +28,6 @@ Do not deploy anything as part of a review. If the user asks for a deploy afterw
 | inheritance | base constructors skipped, grandparents ignored, overloads dropped | #25 |
 | EVM address literal `0x...` | `Pubkey::default()` | #23 |
 | `uint256`/`int256` | `u128`/`i128`; larger values cannot be represented | #49 |
-| `require(c, "msg")`, custom error arguments | message and arguments dropped | #26 |
 | `build-bpf --llvm` | constants for `msg.sender`, timestamps; `++` dropped | #4 |
 
 Any hit is a finding unless the generated Rust shows it is harmless. Quote the generated line.

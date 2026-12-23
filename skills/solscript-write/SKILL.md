@@ -82,7 +82,7 @@ These generate Rust without an error, so check for them yourself. Do not write t
 - `msg.value` compiles to `0` (issue #3). SolScript cannot receive SOL with a call; use an explicit transfer or wrapped SOL.
 - Integer literals are always emitted as `u128` (issue #22). Comparing or assigning a literal to a `uint64` (or any non-128-bit integer) generates Rust that fails `cargo check` with "mismatched types". Until that is fixed, use `uint256`/`uint128` for integers that meet literals.
 - Arithmetic wraps instead of reverting: overflow checks are off in the generated `Cargo.toml` (issue #19). Add explicit `require` checks where overflow or underflow matters.
-- `require` messages and custom error arguments are dropped (issue #26); every failed `require` is `RequireFailed`.
+- Distinct `require` and `revert` messages get separate Anchor error codes. Custom error arguments appear in public transaction logs, so avoid sensitive values.
 - Early `return` inside `if`/`while` generates `Ok(x)` without `return` (issue #24).
 - Stacked modifiers run the body once per modifier, and modifier arguments are not bound (issue #20). Use at most one modifier with no arguments per function.
 - Inheritance: base constructors never run, grandparents are ignored, overloads are dropped (issue #25). Prefer one flat contract.

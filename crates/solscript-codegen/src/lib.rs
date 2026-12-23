@@ -242,6 +242,88 @@ mod tests {
     }
 
     #[test]
+    fn test_require_and_revert_messages() {
+        let result = parse_and_generate(
+            r#"
+            contract Errs {
+                error Require0();
+                function f(uint64 x) public pure {
+                    require(x != 0, "zero");
+                    require(x < 10, "too \"high\"");
+                    if (x == 2) revert("zero");
+                    revert("other");
+                }
+            }
+        "#,
+        )
+        .unwrap();
+
+        let idl: serde_json::Value = serde_json::from_str(&result.idl_json).unwrap();
+        assert_eq!(idl["errors"][1]["name"], "InvalidRecipient");
+        assert_eq!(idl["errors"][2]["name"], "Require0");
+        assert_eq!(idl["errors"].as_array().unwrap().len(), 6);
+        for (index, message) in ["zero", "too \"high\"", "other"].iter().enumerate() {
+            let name = format!("Require{}", index + 1);
+            assert!(result
+                .error_rs
+                .contains(&format!("#[msg({:?})]\n    {},", message, name)));
+            assert!(result.client_ts.contains(&format!("{name} = '{name}'")));
+            let error = &idl["errors"][index + 3];
+            assert_eq!(error["name"], name);
+            assert_eq!(error["msg"], *message);
+            assert_eq!(error["code"], 6003 + index);
+        }
+        assert_eq!(result.lib_rs.matches("CustomError::Require1)").count(), 2);
+        assert!(result.lib_rs.contains("CustomError::Require2)"));
+        assert!(result
+            .lib_rs
+            .contains("require!(false, CustomError::Require3)"));
+    }
+
+    #[test]
+    fn test_custom_error_arguments() {
+        let result = parse_and_generate(
+            r#"
+            contract Errs {
+                error TooLow(uint64 have, uint64 want);
+                function f(uint64 x) public pure {
+                    if (x < 10) revert TooLow(x, 10);
+                }
+            }
+        "#,
+        )
+        .unwrap();
+
+        let (before, _) = result
+            .lib_rs
+            .split_once("return Err(error!(CustomError::TooLow));")
+            .unwrap();
+        assert!(before.contains(r#"msg!("TooLow: have={}, want={}", x, 10u128);"#));
+    }
+
+    #[test]
+    fn test_custom_error_composite_arguments() {
+        let source = r#"
+            struct Point { uint64 x; uint64 y; }
+            contract Geometry {
+                error InvalidPoint(Point point, bytes data);
+                function fail(Point p, bytes raw) public pure {
+                    revert InvalidPoint(p, raw);
+                }
+            }
+        "#;
+        let result = parse_and_generate(source).unwrap();
+        assert!(result
+            .lib_rs
+            .contains(r#"msg!("InvalidPoint: point={:?}, data={:?}", p, raw);"#));
+
+        let named = source.replace("InvalidPoint(p, raw)", "InvalidPoint(data: raw, point: p)");
+        assert!(parse_and_generate(&named)
+            .unwrap_err()
+            .contains("Named custom error arguments"));
+    }
+
+    #[test]
     fn test_modifiers() {
         let source = r#"
             contract Owned {
@@ -300,7 +382,7 @@ mod tests {
         let source = r#"
             contract Guard {
                 function checkPositive(uint256 value) public pure {
-                    require(value > 0, "Value must be positive");
+                    require(value > 0);
                 }
             }
         "#;
@@ -1029,7 +1111,7 @@ mod tests {
         assert!(
             result
                 .state_rs
-                .contains("#[derive(AnchorSerialize, AnchorDeserialize, Clone, Default)]"),
+                .contains("#[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug, Default)]"),
             "Struct should have Anchor derives"
         );
         assert!(
@@ -1076,7 +1158,7 @@ mod tests {
 
         // Check enum is generated with correct derives
         assert!(
-            result.state_rs.contains("#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Default)]"),
+            result.state_rs.contains("#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]"),
             "Enum should have Anchor derives"
         );
         assert!(
