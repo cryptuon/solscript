@@ -32,6 +32,8 @@ Do not deploy anything as part of a review. If the user asks for a deploy afterw
 
 Any hit is a finding unless the generated Rust shows it is harmless. Quote the generated line.
 
+For nested loops, check that `break` exits the innermost loop and `continue` still runs the `for` update or the `do ... while` condition.
+
 ## 3. Solana account model (read `instructions.rs` and `lib.rs`)
 
 - Anchor code generation rejects 40-digit hexadecimal EVM addresses (#23). Check that any replacement account parameter is validated against the intended authority.
