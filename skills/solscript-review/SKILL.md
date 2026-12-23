@@ -20,9 +20,8 @@ Do not deploy anything as part of a review. If the user asks for a deploy afterw
 | Source | What is generated | Issue |
 |---|---|---|
 | `x++`, `++x`, `x--`, `--x` | negation; the variable is not changed | #18 |
-| `a ** b` | `a * b` | #17 |
 | `msg.value` | `0` | #3 |
-| arithmetic that can overflow | wraps; overflow checks are off | #19 |
+| arithmetic other than `**` that can overflow | wraps; overflow checks are off | #19 |
 | `return` inside `if`/`while` | `Ok(x)` without `return`; execution continues | #24 |
 | two or more modifiers, or modifier arguments | body runs once per modifier; arguments unbound | #20 |
 | inheritance | base constructors skipped, grandparents ignored, overloads dropped | #25 |

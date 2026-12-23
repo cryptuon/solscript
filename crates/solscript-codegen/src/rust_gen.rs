@@ -659,6 +659,11 @@ fn {}({}) -> {} {{
                     BinaryOp::Add => "+",
                     BinaryOp::Sub => "-",
                     BinaryOp::Mul => "*",
+                    BinaryOp::Pow => {
+                        return Ok(format!(
+                            "({l}).checked_pow(u32::try_from({r}).map_err(|_| error!(CustomError::RequireFailed))?).ok_or(error!(CustomError::RequireFailed))?"
+                        ));
+                    }
                     BinaryOp::Div => "/",
                     BinaryOp::Rem => "%",
                     BinaryOp::Eq => "==",
