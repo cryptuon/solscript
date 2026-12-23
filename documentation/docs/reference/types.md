@@ -60,10 +60,7 @@ address owner = msg.sender;
 address zero = address(0);
 ```
 
-**Literals:**
-```solidity
-address treasury = 0x1234567890abcdef1234567890abcdef12345678;
-```
+A 20-byte EVM address literal cannot represent a 32-byte Solana public key. Pass the Solana public key as an `address` parameter.
 
 **Operations:**
 - `==`, `!=` - Equality comparison

@@ -360,9 +360,9 @@ literal = {
     bool_lit
   | hex_string_lit
   | string_lit
+  | address_lit
   | hex_number_lit
   | number_lit
-  | address_lit
 }
 
 bool_lit = { "true" | "false" }
@@ -378,7 +378,7 @@ hex_number_lit = @{ "0x" ~ hex_digit+ }
 number_unit = { "wei" | "gwei" | "ether" | "seconds" | "minutes" | "hours" | "days" | "weeks" }
 
 // Address literal (0x followed by 40 hex digits)
-address_lit = @{ "0x" ~ hex_digit{40} }
+address_lit = @{ "0x" ~ hex_digit{40} ~ !hex_digit }
 
 // =============================================================================
 // Identifiers & Keywords

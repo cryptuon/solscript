@@ -381,8 +381,39 @@ mod tests {
                 }
             }
         "#;
-        let result = parse(source);
-        assert!(result.is_ok(), "Failed to parse: {:?}", result.err());
+        use solscript_ast::{ContractMember, Expr, Item, Literal};
+
+        let program = parse(source).unwrap();
+        let Item::Contract(contract) = &program.items[0] else {
+            panic!("expected contract");
+        };
+        let ContractMember::StateVar(var) = &contract.members[0] else {
+            panic!("expected state variable");
+        };
+        assert!(matches!(
+            &var.initializer,
+            Some(Expr::Literal(Literal::Address(value, span)))
+                if value == "0x0000000000000000000000000000000000000000"
+                    && &source[span.start..span.end] == value.as_str()
+        ));
+    }
+
+    #[test]
+    fn test_hex_numbers_around_address_length() {
+        use pest::Parser;
+
+        for digits in [39, 41] {
+            let source = format!("0x{}", "a".repeat(digits));
+            let literal = SolScriptParser::parse(Rule::literal, &source)
+                .unwrap()
+                .next()
+                .unwrap();
+            assert_eq!(literal.as_str(), source);
+            assert_eq!(
+                literal.into_inner().next().unwrap().as_rule(),
+                Rule::hex_number_lit
+            );
+        }
     }
 
     #[test]

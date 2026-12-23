@@ -125,6 +125,40 @@ mod tests {
     }
 
     #[test]
+    fn test_evm_address_literal() {
+        let address = "0x00000000000000000000000000000000000000aa";
+        for source in [
+            format!("contract A {{ function f() public view returns (bool) {{ return msg.sender == {address}; }} }}"),
+            format!("contract A {{ mapping(address => uint256) balances; function f() public view returns (uint256) {{ return balances[{address}]; }} }}"),
+            format!("contract A {{ address owner = {address}; }}"),
+        ] {
+            let program = solscript_parser::parse(&source).unwrap();
+            let Err(CodegenError::UnsupportedFeature(message)) = generate(&program) else {
+                panic!("expected unsupported EVM address in {source}");
+            };
+            let start = source.find(address).unwrap();
+            let end = start + address.len();
+            assert_eq!(
+                message,
+                format!(
+                    "EVM address literals have no Solana equivalent; pass the account as a \
+                     parameter or use a base58 pubkey at bytes {start}..{end}"
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn test_address_parameter_comparison() {
+        let project = parse_and_generate(
+            "contract A { function f(address admin) public view returns (bool) { return msg.sender == admin; } }",
+        ).unwrap();
+        assert!(project
+            .lib_rs
+            .contains("ctx.accounts.signer.key() == admin"));
+    }
+
+    #[test]
     fn test_simple_contract() {
         let source = r#"
             contract Counter {
