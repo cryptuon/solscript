@@ -137,7 +137,7 @@ SolScript turns this into an Anchor program: `balanceOf` becomes a PDA per addre
 
 ## Quick start
 
-Prerequisites: Rust 1.85+ (MSRV, checked in CI). Building a deployable program also needs the Solana CLI (`cargo build-sbf`) and Anchor.
+Prerequisites: Rust 1.91+ (MSRV, checked in CI). Building a deployable program also needs the Solana CLI (`cargo build-sbf`) and Anchor.
 
 Build from source. The crates.io release, [`solscript-cli` 0.1.1](https://crates.io/crates/solscript-cli) (January 2026), predates many fixes on `main`; in particular its `solscript fmt` rewrites files and deletes function bodies ([#12](https://github.com/cryptuon/solscript/issues/12)), so do not run `fmt` without `--check` on 0.1.1. A tagged release process is tracked in [#11](https://github.com/cryptuon/solscript/issues/11).
 

@@ -18,8 +18,7 @@ async fn main() {
 
     let playground_dir =
         std::env::var("PLAYGROUND_DIR").unwrap_or_else(|_| "../frontend/dist".to_string());
-    let astro_dir =
-        std::env::var("ASTRO_DIR").unwrap_or_else(|_| "../../website/dist".to_string());
+    let astro_dir = std::env::var("ASTRO_DIR").unwrap_or_else(|_| "../../website/dist".to_string());
 
     let api_routes = Router::new()
         .route("/api/build", post(routes::build))

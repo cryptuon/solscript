@@ -27,5 +27,5 @@ miette = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 toml = { workspace = true }
-notify = "6.1"
-notify-debouncer-mini = "0.4"
+notify = "9.0"
+notify-debouncer-mini = "0.8"
