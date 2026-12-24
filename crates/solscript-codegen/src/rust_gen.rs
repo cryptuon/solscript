@@ -660,8 +660,18 @@ fn {}({}) -> {} {{
                     BinaryOp::Sub => "-",
                     BinaryOp::Mul => "*",
                     BinaryOp::Pow => {
+                        let base = match left.as_ref() {
+                            Expression::Literal(Literal::Int(n)) => format!("{}i128", n),
+                            Expression::Literal(Literal::Uint(n)) => format!("{}u128", n),
+                            _ => l,
+                        };
+                        let exp = match right.as_ref() {
+                            Expression::Literal(Literal::Int(n)) => format!("{}i128", n),
+                            Expression::Literal(Literal::Uint(n)) => format!("{}u128", n),
+                            _ => r,
+                        };
                         return Ok(format!(
-                            "({l}).checked_pow(u32::try_from({r}).map_err(|_| error!(CustomError::RequireFailed))?).ok_or(error!(CustomError::RequireFailed))?"
+                            "({base}).checked_pow(u32::try_from({exp}).map_err(|_| error!(CustomError::RequireFailed))?).ok_or(error!(CustomError::RequireFailed))?"
                         ));
                     }
                     BinaryOp::Div => "/",
