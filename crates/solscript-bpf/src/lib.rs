@@ -173,6 +173,17 @@ fn compile_via_anchor(
 
     let program_dir = anchor_dir.join("programs").join("solscript_program");
 
+    // The contract determines the library name, independently of the project directory.
+    let candidates = artifact_paths(&anchor_dir, &program_dir, &generated.cargo_toml)?;
+    // Both intermediate locations may survive a previous --keep-intermediate run.
+    for path in &candidates {
+        match std::fs::remove_file(path) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+
     let mut cmd = Command::new("cargo");
     cmd.arg(build_cmd);
 
@@ -201,33 +212,21 @@ fn compile_via_anchor(
         return Err(BpfError::BuildError(format!("Build failed:\n{}", stderr)));
     }
 
-    // Find the compiled .so file
-    let deploy_dir = anchor_dir.join("target/deploy");
-    let so_path = deploy_dir.join("solscript_program.so");
-
-    if !so_path.exists() {
-        // Try alternative path
-        let alt_path = program_dir.join("target/deploy/solscript_program.so");
-        if alt_path.exists() {
-            let final_path = options.output_dir.join("solscript_program.so");
-            std::fs::copy(&alt_path, &final_path)?;
-
-            return Ok(CompileResult {
-                program_path: final_path,
-                program_id: read_program_id(&program_dir),
-                build_time_secs: start.elapsed().as_secs_f64(),
-            });
-        }
-
-        return Err(BpfError::BuildError(
-            "Compiled program not found".to_string(),
-        ));
-    }
+    let so_path = candidates
+        .iter()
+        .find(|path| path.is_file())
+        .ok_or_else(|| {
+            BpfError::BuildError(format!(
+                "Compiled program not found: expected {} or {} from generated [lib].name",
+                candidates[0].display(),
+                candidates[1].display()
+            ))
+        })?;
 
     // Copy to output directory
     let final_path = options.output_dir.join("solscript_program.so");
     std::fs::create_dir_all(&options.output_dir)?;
-    std::fs::copy(&so_path, &final_path)?;
+    std::fs::copy(so_path, &final_path)?;
 
     // Clean up if not keeping intermediate files
     if !options.keep_intermediate {
@@ -239,6 +238,25 @@ fn compile_via_anchor(
         program_id: read_program_id(&program_dir),
         build_time_secs: start.elapsed().as_secs_f64(),
     })
+}
+
+fn artifact_paths(root: &Path, program: &Path, manifest: &str) -> Result<[PathBuf; 2]> {
+    let manifest = manifest
+        .parse::<toml::Table>()
+        .map_err(|e| BpfError::BuildError(format!("Invalid generated Cargo.toml: {e}")))?;
+    let name = manifest
+        .get("lib")
+        .and_then(|lib| lib.get("name"))
+        .and_then(toml::Value::as_str)
+        .filter(|name| {
+            !name.is_empty()
+                && name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+        })
+        .ok_or_else(|| BpfError::BuildError("Invalid generated [lib].name".into()))?;
+    let file = format!("{}.so", name.replace('-', "_"));
+    Ok([root, program].map(|dir| dir.join("target/deploy").join(&file)))
 }
 
 /// Read program ID from the keypair file
@@ -491,6 +509,38 @@ impl ToolStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resolves_generated_contract_artifacts_in_both_layouts() {
+        for (contract, file) in [("Counter", "counter.so"), ("MyToken", "my_token.so")] {
+            let ast = solscript_parser::parse(&format!(
+                "contract {contract} {{ uint256 public count; }}"
+            ))
+            .unwrap();
+            let generated = solscript_codegen::generate(&ast).unwrap();
+            let paths =
+                artifact_paths(Path::new("root"), Path::new("crate"), &generated.cargo_toml)
+                    .unwrap();
+            assert_eq!(
+                paths,
+                [
+                    Path::new("root/target/deploy").join(file),
+                    Path::new("crate/target/deploy").join(file)
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_missing_or_unsafe_library_names() {
+        for manifest in [
+            "[package]\nname = 'counter'",
+            "[lib]\nname = '../other'",
+            "[lib]\nname = ''",
+        ] {
+            assert!(artifact_paths(Path::new("root"), Path::new("crate"), manifest).is_err());
+        }
+    }
 
     #[test]
     fn test_default_options() {

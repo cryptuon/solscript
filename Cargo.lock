@@ -1290,6 +1290,7 @@ dependencies = [
  "solscript-parser",
  "solscript-typeck",
  "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]
