@@ -1456,4 +1456,34 @@ mod tests {
             "the braceless guard should still revert"
         );
     }
+
+    #[test]
+    fn test_unsuffixed_integer_literals_for_u64_and_u128() {
+        let source = r#"
+            contract Literals {
+                function check_u64() public pure returns (uint64) {
+                    uint64 x = 5;
+                    return x;
+                }
+
+                function check_u128() public pure returns (uint128) {
+                    uint128 y = 5;
+                    return y;
+                }
+            }
+        "#;
+
+        let result = parse_and_generate(source).unwrap();
+        let all = format!("{}\n{}", result.lib_rs, result.instructions_rs);
+        assert!(
+            all.contains("let x: u64 = 5;"),
+            "expected unsuffixed u64 literal, got:\n{}",
+            all
+        );
+        assert!(
+            all.contains("let y: u128 = 5;"),
+            "expected unsuffixed u128 literal, got:\n{}",
+            all
+        );
+    }
 }

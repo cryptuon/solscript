@@ -660,8 +660,18 @@ fn {}({}) -> {} {{
                     BinaryOp::Sub => "-",
                     BinaryOp::Mul => "*",
                     BinaryOp::Pow => {
+                        let base = match left.as_ref() {
+                            Expression::Literal(Literal::Int(n)) => format!("{}i128", n),
+                            Expression::Literal(Literal::Uint(n)) => format!("{}u128", n),
+                            _ => l,
+                        };
+                        let exp = match right.as_ref() {
+                            Expression::Literal(Literal::Int(n)) => format!("{}i128", n),
+                            Expression::Literal(Literal::Uint(n)) => format!("{}u128", n),
+                            _ => r,
+                        };
                         return Ok(format!(
-                            "({l}).checked_pow(u32::try_from({r}).map_err(|_| error!(CustomError::RequireFailed))?).ok_or(error!(CustomError::RequireFailed))?"
+                            "({base}).checked_pow(u32::try_from({exp}).map_err(|_| error!(CustomError::RequireFailed))?).ok_or(error!(CustomError::RequireFailed))?"
                         ));
                     }
                     BinaryOp::Div => "/",
@@ -1049,8 +1059,8 @@ fn {}({}) -> {} {{
     fn generate_literal(&self, lit: &Literal) -> Result<String, CodegenError> {
         match lit {
             Literal::Bool(b) => Ok(b.to_string()),
-            Literal::Int(n) => Ok(format!("{}i128", n)),
-            Literal::Uint(n) => Ok(format!("{}u128", n)),
+            Literal::Int(n) => Ok(n.to_string()),
+            Literal::Uint(n) => Ok(n.to_string()),
             Literal::String(s) => Ok(format!("\"{}\"", s.replace('\"', "\\\""))),
             Literal::Pubkey(_) => Err(CodegenError::UnsupportedFeature(
                 EVM_ADDRESS_ERROR.to_string(),
