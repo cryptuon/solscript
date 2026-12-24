@@ -1456,4 +1456,64 @@ mod tests {
             "the braceless guard should still revert"
         );
     }
+
+    #[test]
+    fn test_unsuffixed_integer_literals_compile_for_u64_and_u128() {
+        let source = r#"
+            contract Literals {
+                function check_u64() public pure returns (uint64) {
+                    uint64 x = 5;
+                    return x;
+                }
+
+                function check_u128() public pure returns (uint128) {
+                    uint128 y = 5;
+                    return y;
+                }
+            }
+        "#;
+
+        let result = parse_and_generate(source).unwrap();
+        let all = format!("{}\n{}", result.lib_rs, result.instructions_rs);
+        assert!(
+            all.contains("let x: u64 = 5;"),
+            "expected unsuffixed u64 literal, got:\n{}",
+            all
+        );
+        assert!(
+            all.contains("let y: u128 = 5;"),
+            "expected unsuffixed u128 literal, got:\n{}",
+            all
+        );
+
+        let snippet = r#"
+pub fn check() -> (u64, u128) {
+    let x: u64 = 5;
+    let y: u128 = 5;
+    (x, y)
+}
+"#;
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "solscript_issue22_{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let rs_path = tmp_dir.join("literals.rs");
+        let out_path = tmp_dir.join("libliterals.rlib");
+        std::fs::write(&rs_path, snippet).unwrap();
+
+        let status = std::process::Command::new("rustc")
+            .args([
+                "--edition=2021",
+                "--crate-type=lib",
+                "-o",
+                out_path.to_str().unwrap(),
+                rs_path.to_str().unwrap(),
+            ])
+            .status()
+            .expect("failed to invoke rustc");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+        assert!(status.success(), "rustc failed to compile generated integer literals");
+    }
 }
