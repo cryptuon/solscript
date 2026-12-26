@@ -145,6 +145,10 @@ Build from source. The crates.io release, [`solscript-cli` 0.1.1](https://crates
 git clone https://github.com/cryptuon/solscript && cd solscript
 cargo install --path crates/solscript-cli --locked
 
+# Leave the clone first: inside it, Cargo treats the generated crate as part of
+# this workspace and build-bpf fails
+cd ..
+
 # Create a project from the default (counter) template
 solscript new my-counter
 cd my-counter
@@ -154,7 +158,18 @@ solscript build src/main.sol
 
 # Build a deployable .so with cargo build-sbf (needs the Solana CLI and Anchor)
 solscript build-bpf src/main.sol
+```
 
+To deploy it locally you need a keypair and a running validator. Create the keypair first (skip that line if you already have a test one), because a new local validator funds it at startup:
+
+```bash
+solana-keygen new --no-bip39-passphrase
+solana-test-validator
+```
+
+Leave the validator running and, in a second terminal, deploy from `my-counter`:
+
+```bash
 # Deploy to a local validator (solana-test-validator) or devnet, never mainnet
 solana program deploy target/deploy/solscript_program.so --url localhost
 ```
@@ -444,6 +459,7 @@ You get the `solscript-write` and `solscript-review` skills, plus `/solscript:do
 | No Token 2022 | Planned |
 | Modifiers are inlined | Keep modifiers small; stacked modifiers and modifier arguments are wrong today ([#20](https://github.com/cryptuon/solscript/issues/20)) |
 | `--llvm` mode is a prototype | See [Direct LLVM mode](#direct-llvm-mode-experimental-do-not-deploy) |
+| A successful deploy is not a behaviour test | It shows that the program builds and loads, not that its instructions work. CI does not run generated programs yet ([#5](https://github.com/cryptuon/solscript/issues/5)) |
 
 ### FAQ
 
