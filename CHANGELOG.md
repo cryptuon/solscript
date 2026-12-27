@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The parser accepts a single statement as the body of `if`/`else`/`while`/`for` (#59).
 - `solscript fmt` and LSP formatting no longer delete function bodies.
 - `block.number` is lowered to the Clock slot, not the Unix timestamp.
+- The README Quick start creates the project outside the clone, so `build-bpf`
+  no longer fails with a Cargo workspace error (#119).
 
 ## [0.1.1] - 2026-01-20
 
