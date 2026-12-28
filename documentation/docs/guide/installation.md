@@ -97,6 +97,50 @@ avm install latest
 avm use latest
 ```
 
+### SBPFv3 toolchain
+
+SBPFv3 is the newer bytecode version for Solana programs. Once SIMD-0500 is active, the network will reject new deployments and upgrades of programs built for older versions.
+
+!!! warning "SolScript does not produce SBPFv3 programs yet"
+
+    Generated projects pin Anchor 0.32, which cannot build SBPFv3. `solscript build` does not pass `--arch v3` either. The migration is tracked in [#2](https://github.com/cryptuon/solscript/issues/2). The versions below are the requirements for that work.
+
+| Tool or crate | Minimum version | Why |
+|---|---|---|
+| platform-tools | v1.56 | Compiler and linker for SBPFv3 |
+| `cargo-build-sbf` | v4.2.0 | Reports unresolved symbols at build time |
+| Anchor | 1.x | Anchor 0.32 cannot build SBPFv3 |
+| `solana-define-syscall` | v3.0.0 | First version with static syscalls that work with SBPFv3. An older version can break the program |
+
+Check the installed tools:
+
+```bash
+cargo build-sbf --version
+anchor --version
+```
+
+In a generated project, check the version of the syscall crate:
+
+```bash
+cargo tree -i solana-define-syscall
+```
+
+`solscript doctor` prints the versions it finds, but does not compare them with these minimums.
+
+The build command for SBPFv3 is:
+
+```bash
+cargo build-sbf --arch v3
+```
+
+To confirm the result, read the flags of the `.so` file. They should show `0x3`:
+
+```bash
+readelf -h target/deploy/<program>.so | grep Flags:
+```
+
+See Anza's [SBPFv3 migration guide](https://www.anza.xyz/blog/migrating-solana-programs-to-sbpfv3) for the background and other changes to check.
+
 ### LLVM 18 (For Direct BPF Compilation)
 
 Direct LLVM compilation bypasses Anchor/Rust for faster builds. Requires LLVM 18.

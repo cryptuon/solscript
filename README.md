@@ -455,7 +455,7 @@ You get the `solscript-write` and `solscript-review` skills, plus `/solscript:do
 | Limitation | Notes |
 |------------|-------|
 | No `msg.value` for incoming SOL | Use wrapped SOL or an explicit transfer. Today `msg.value` compiles to `0` instead of failing ([#3](https://github.com/cryptuon/solscript/issues/3)) |
-| Generated projects pin Anchor 0.32 | Anchor 0.32 cannot build SBPFv3, which SIMD-0500 will require for new deployments and upgrades ([#2](https://github.com/cryptuon/solscript/issues/2)) |
+| Generated projects pin Anchor 0.32 | Anchor 0.32 cannot build SBPFv3, which SIMD-0500 will require for new deployments and upgrades. SBPFv3 needs platform-tools v1.56, `cargo-build-sbf` v4.2.0, Anchor 1.x and `solana-define-syscall` v3.0.0, or later versions of each. The migration is not done and no generated project has been verified as SBPFv3 ([#2](https://github.com/cryptuon/solscript/issues/2), [toolchain](documentation/docs/guide/installation.md#sbpfv3-toolchain)) |
 | Not every Solidity construct compiles | See [Solidity feature coverage](#solidity-feature-coverage) |
 | No Token 2022 | Planned |
 | Modifiers are inlined | Keep modifiers small; stacked modifiers and modifier arguments are wrong today ([#20](https://github.com/cryptuon/solscript/issues/20)) |
