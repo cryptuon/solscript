@@ -332,7 +332,7 @@ mod tests {
             .lib_rs
             .split_once("return Err(error!(CustomError::TooLow));")
             .unwrap();
-        assert!(before.contains(r#"msg!("TooLow: have={}, want={}", x, 10u128);"#));
+        assert!(before.contains(r#"msg!("TooLow: have={}, want={}", x, 10);"#));
     }
 
     #[test]
