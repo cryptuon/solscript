@@ -621,7 +621,11 @@ fn {}({}) -> {} {{
             }
             Statement::Require { condition, message } => {
                 let name = match message {
-                    Some(msg) => &self.errors.require_names[msg],
+                    Some(msg) => self.errors.require_names.get(msg).ok_or_else(|| {
+                        CodegenError::InvalidState(format!(
+                            "require message {msg:?} was not collected"
+                        ))
+                    })?,
                     None => "RequireFailed",
                 };
                 Ok(format!(
