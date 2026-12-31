@@ -62,6 +62,16 @@ mod tests {
     }
 
     #[test]
+    fn offset_at_inverts_position_at_on_non_ascii_line() {
+        let source = "contract C {\n/* 😀 é */ uint256 x;\n}";
+        let doc = Document::new(source.into(), 1);
+        let offset = source.find("uint256").unwrap();
+        let (line, character) = doc.position_at(offset);
+        assert_eq!((line, character), (1, 11));
+        assert_eq!(doc.offset_at(line, character), Some(offset));
+    }
+
+    #[test]
     fn parse_error_at_eof_uses_display_message_and_valid_range() {
         let source = "contract C {\n";
         let doc = Document::new(source.into(), 1);

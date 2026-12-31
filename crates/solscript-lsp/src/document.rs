@@ -77,11 +77,15 @@ impl Document {
             return None;
         }
 
-        let line_start = self.rope.line_to_byte(line_idx);
-        let line_text = self.rope.line(line_idx);
-        let char_offset = (character as usize).min(line_text.len_chars());
+        // LSP columns count UTF-16 code units, matching `position_at`.
+        let line_start = self.rope.line_to_char(line_idx);
+        let line_end = line_start + self.rope.line(line_idx).len_chars();
+        let line_start_cu = self.rope.char_to_utf16_cu(line_start);
+        let target_cu =
+            (line_start_cu + character as usize).min(self.rope.char_to_utf16_cu(line_end));
+        let char_idx = self.rope.utf16_cu_to_char(target_cu);
 
-        Some(line_start + char_offset)
+        Some(self.rope.char_to_byte(char_idx))
     }
 
     /// Get the position for a byte offset
