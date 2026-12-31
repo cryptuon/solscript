@@ -40,6 +40,7 @@ pub struct TypeChecker {
     source: String,
     /// Type variable counter
     next_type_var: u32,
+    loop_depth: usize,
     /// Collected errors
     errors: Vec<TypeError>,
     warnings: Vec<String>,
@@ -57,6 +58,7 @@ impl TypeChecker {
             symbols: SymbolTable::new(),
             source,
             next_type_var: 0,
+            loop_depth: 0,
             errors: Vec::new(),
             warnings: Vec::new(),
             return_type: None,
@@ -712,7 +714,20 @@ impl TypeChecker {
             ast::Stmt::VarDecl(v) => self.check_var_decl_stmt(v),
             ast::Stmt::Return(r) => self.check_return_stmt(r),
             ast::Stmt::If(i) => self.check_if_stmt(i),
-            ast::Stmt::While(w) => self.check_while_stmt(w),
+            ast::Stmt::While(w) | ast::Stmt::DoWhile(w) => self.check_while_stmt(w),
+            ast::Stmt::Break(span) | ast::Stmt::Continue(span) => {
+                if self.loop_depth == 0 {
+                    self.error(TypeError::OutsideLoop {
+                        keyword: if matches!(stmt, ast::Stmt::Break(_)) {
+                            "break"
+                        } else {
+                            "continue"
+                        },
+                        span: (span.start, span.end - span.start).into(),
+                        src: self.source.clone(),
+                    });
+                }
+            }
             ast::Stmt::For(f) => self.check_for_stmt(f),
             ast::Stmt::Emit(e) => self.check_emit_stmt(e),
             ast::Stmt::Require(r) => self.check_require_stmt(r),
@@ -812,7 +827,13 @@ impl TypeChecker {
             ));
         }
 
-        self.check_block(&w.body);
+        self.check_loop_body(&w.body);
+    }
+
+    fn check_loop_body(&mut self, body: &ast::Block) {
+        self.loop_depth += 1;
+        self.check_block(body);
+        self.loop_depth -= 1;
     }
 
     fn check_for_stmt(&mut self, f: &ast::ForStmt) {
@@ -847,7 +868,7 @@ impl TypeChecker {
         }
 
         // Check body
-        self.check_block(&f.body);
+        self.check_loop_body(&f.body);
 
         self.symbols.pop_scope();
     }

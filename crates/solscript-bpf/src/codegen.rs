@@ -463,6 +463,9 @@ impl<'a, 'ctx> Compiler<'a, 'ctx> {
             }
             Stmt::Return(ret) => self.compile_return(ret),
             Stmt::If(if_stmt) => self.compile_if(if_stmt),
+            Stmt::Break(_) | Stmt::Continue(_) | Stmt::DoWhile(_) => Err(BpfError::Unsupported(
+                "break, continue and do-while in the LLVM backend".into(),
+            )),
             Stmt::While(while_stmt) => self.compile_while(while_stmt),
             Stmt::For(for_stmt) => self.compile_for(for_stmt),
             Stmt::Emit(emit) => self.compile_emit(emit),

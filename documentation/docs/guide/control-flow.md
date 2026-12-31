@@ -98,6 +98,8 @@ function countDigits(uint256 n) public pure returns (uint256) {
 
 ## Loop Control
 
+Use `break` and `continue` only inside a loop. Both apply to the innermost loop. A `continue` runs the update in a `for` loop and checks the condition in a `do ... while` loop before the next iteration.
+
 ### Break
 
 Exit the loop early:
