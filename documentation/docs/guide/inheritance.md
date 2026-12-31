@@ -35,40 +35,16 @@ contract Token is Ownable {
 
 ## Constructor Inheritance
 
-### Calling Parent Constructor
-
-```solidity
-contract Base {
-    uint256 public value;
-
-    constructor(uint256 _value) {
-        value = _value;
-    }
-}
-
-// Method 1: In inheritance list
-contract Derived1 is Base(100) {
-    // Base constructor called with 100
-}
-
-// Method 2: In derived constructor
-contract Derived2 is Base {
-    constructor(uint256 _value) Base(_value) {
-        // Additional initialization
-    }
-}
-
-// Method 3: With own parameters
-contract Derived3 is Base {
-    string public name;
-
-    constructor(string memory _name, uint256 _value) Base(_value) {
-        name = _name;
-    }
-}
-```
+SolScript runs parameterless base constructors once each in reverse C3
+linearization order, from base to derived. In the example above, the generated
+`initialize` sets `owner` even though `Token` has no explicit constructor.
+Only the most-derived constructor can take arguments. Passing arguments to a
+base constructor is unsupported.
 
 ## Function Overriding
+
+The most-derived implementation wins when parameter types match. SolScript
+rejects overloads because Anchor instructions must have unique names.
 
 ### Virtual and Override
 

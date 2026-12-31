@@ -8,6 +8,16 @@ use crate::types::Type;
 /// A type checking error
 #[derive(Error, Debug, Diagnostic)]
 pub enum TypeError {
+    #[error("{message}")]
+    #[diagnostic(code(solscript::typeck::inheritance))]
+    InvalidInheritance {
+        message: String,
+        #[label("cannot flatten this contract")]
+        span: SourceSpan,
+        #[source_code]
+        src: String,
+    },
+
     #[error("Solidity 0.9 disallows `virtual` on modifiers")]
     #[diagnostic(code(solscript::typeck::virtual_modifier))]
     VirtualModifier {
