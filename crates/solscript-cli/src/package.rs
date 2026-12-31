@@ -57,6 +57,7 @@ impl PackageManager {
 
     /// Install a single package
     pub fn install_package(&self, name: &str, dep: &Dependency) -> Result<PathBuf> {
+        validate_package_name(name)?;
         self.init()?;
 
         let pkg_dir = self.packages_dir.join(name);
@@ -94,6 +95,7 @@ impl PackageManager {
 
     /// Install a package from git
     fn install_git_package(&self, name: &str, dep: &Dependency) -> Result<PathBuf> {
+        validate_package_name(name)?;
         let pkg_dir = self.packages_dir.join(name);
 
         let git_url = dep
@@ -175,6 +177,7 @@ impl PackageManager {
 
     /// Install a package from the registry (GitHub releases)
     fn install_registry_package(&self, name: &str, dep: &Dependency) -> Result<PathBuf> {
+        validate_package_name(name)?;
         let version = dep
             .version()
             .ok_or_else(|| miette::miette!("No version specified for package {}", name))?;
@@ -351,6 +354,7 @@ pub fn add_package(
     branch: Option<&str>,
     path: Option<&str>,
 ) -> Result<()> {
+    validate_package_name(name)?;
     let mut config = Config::load(config_path)?;
 
     let dep = if let Some(path) = path {
@@ -474,6 +478,23 @@ mod tests {
         }
         assert!(outside.join("keep.txt").exists());
         assert!(project.join(PACKAGES_DIR).exists());
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn install_package_rejects_names_outside_packages_dir() {
+        let root = scratch_dir("install-escape");
+        let project = root.join("project");
+        let outside = root.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+
+        let pm = PackageManager::new(project.clone());
+        let dep = Dependency::Version("1.0.0".to_string());
+        assert!(
+            pm.install_package("../../../outside", &dep).is_err(),
+            "expected an escaping name to be rejected by install"
+        );
 
         let _ = std::fs::remove_dir_all(&root);
     }
