@@ -250,3 +250,142 @@ fn to_snake_case(s: &str) -> String {
     }
     result
 }
+
+/// Generate a single sequence so later calls observe earlier state changes.
+pub(crate) fn generate_litesvm_test(program: &SolanaProgram) -> Result<String, CodegenError> {
+    use crate::rust_gen::to_snake_case;
+
+    let name = to_snake_case(&program.name);
+    let state = format!("{}State", to_camel_case(&program.name));
+    // Lowering visits functions in reverse declaration order for overrides.
+    // Restore source order so the counter increments before it decrements.
+    let mut calls: Vec<_> = program
+        .instructions
+        .iter()
+        .rev()
+        .filter(|i| i.is_public)
+        .collect();
+    calls.sort_by_key(|i| (i.name != "initialize", i.closes_state));
+    let mut test = format!(
+        r#"use anchor_lang::InstructionData;
+use {name}::instruction;
+use litesvm::LiteSVM;
+use solana_instruction::{{AccountMeta, Instruction}};
+use solana_keypair::Keypair;
+use solana_signer::Signer;
+use solana_transaction::Transaction;
+
+#[test]
+fn public_instructions() {{
+    let mut svm = LiteSVM::new();
+    let program_id = {name}::ID.to_bytes().into();
+    svm.add_program_from_file(program_id, "target/deploy/{name}.so")
+        .expect("run cargo build-sbf before cargo test");
+
+    let payer = Keypair::new();
+    let state = Keypair::new();
+    svm.airdrop(&payer.pubkey(), 1_000_000_000).unwrap();
+
+"#
+    );
+    if !calls.iter().any(|i| i.name == "initialize") {
+        test.push_str(&format!(
+            r#"    // No constructor. Seed the account with zero-initialized Anchor state.
+    use anchor_lang::{{Discriminator, Space}};
+    use {name}::{state};
+    let mut data = {state}::DISCRIMINATOR.to_vec();
+    data.resize(data.len() + {state}::INIT_SPACE, 0);
+    svm.set_account(state.pubkey(), solana_account::Account {{
+        lamports: svm.minimum_balance_for_rent_exemption(data.len()),
+        data,
+        owner: program_id,
+        ..Default::default()
+    }}).unwrap();
+
+"#
+        ));
+    }
+    for call in calls {
+        if !call.mapping_accesses.is_empty()
+            || call.uses_token_program
+            || call.uses_sol_transfer
+            || call.params.iter().any(|p| {
+                matches!(
+                    p.ty,
+                    SolanaType::Signer
+                        | SolanaType::Custom(_)
+                        | SolanaType::Array(_, 33..)
+                        | SolanaType::FixedBytes(33..)
+                )
+            })
+        {
+            return Err(CodegenError::UnsupportedFeature(format!(
+                "LiteSVM test for {} needs custom accounts or arguments",
+                call.name
+            )));
+        }
+        let init = call.name == "initialize";
+        let meta = if call.is_view && !init {
+            "new_readonly"
+        } else {
+            "new"
+        };
+        let instruction = to_camel_case(&to_snake_case(&call.name));
+        let args = call
+            .params
+            .iter()
+            .map(|p| format!("{}: Default::default()", to_snake_case(&p.name)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let args = if args.is_empty() {
+            args
+        } else {
+            format!(" {args} ")
+        };
+        let signers = if init { "&payer, &state" } else { "&payer" };
+        test.push_str(&format!(
+            r#"    let ix = Instruction {{
+        program_id,
+        accounts: vec![
+            AccountMeta::{meta}(state.pubkey(), {init}),
+            AccountMeta::new(payer.pubkey(), true),
+"#
+        ));
+        if init || call.is_payable {
+            test.push_str("            AccountMeta::new_readonly(Default::default(), false), // System program\n");
+        }
+        test.push_str(&format!(
+            r#"        ],
+        data: instruction::{instruction} {{{args}}}.data(),
+    }};
+    let tx = Transaction::new_signed_with_payer(
+        &[ix],
+        Some(&payer.pubkey()),
+        &[{signers}],
+        svm.latest_blockhash(),
+    );
+    svm.send_transaction(tx).expect("{instruction} failed");
+
+"#
+        ));
+        if program.name == "Counter"
+            && call.name == "increment"
+            && program
+                .state
+                .fields
+                .iter()
+                .any(|f| f.name == "count" && matches!(f.ty, SolanaType::U128))
+        {
+            test.push_str(
+                r#"    use anchor_lang::AccountDeserialize;
+    let account = svm.get_account(&state.pubkey()).unwrap();
+    let counter = counter::CounterState::try_deserialize(&mut account.data.as_slice()).unwrap();
+    assert_eq!(counter.count, 1);
+
+"#,
+            );
+        }
+    }
+    test.push_str("}\n");
+    Ok(test)
+}
