@@ -866,7 +866,7 @@ dependencies = [
 [[package]]
 name = "solscript-ast"
 version = "0.1.1"
-source = "git+https://github.com/cryptuon/solscript?branch=main#e917c2974073e571df4b0ff9d4a5ff43d704c3ce"
+source = "git+https://github.com/cryptuon/solscript?branch=main#ed0e23866c8a73b3a83c1c0ca3621e926d4beb2d"
 dependencies = [
  "serde",
  "smol_str",
@@ -875,7 +875,7 @@ dependencies = [
 [[package]]
 name = "solscript-codegen"
 version = "0.1.1"
-source = "git+https://github.com/cryptuon/solscript?branch=main#e917c2974073e571df4b0ff9d4a5ff43d704c3ce"
+source = "git+https://github.com/cryptuon/solscript?branch=main#ed0e23866c8a73b3a83c1c0ca3621e926d4beb2d"
 dependencies = [
  "serde",
  "serde_json",
@@ -886,7 +886,7 @@ dependencies = [
 [[package]]
 name = "solscript-parser"
 version = "0.1.1"
-source = "git+https://github.com/cryptuon/solscript?branch=main#e917c2974073e571df4b0ff9d4a5ff43d704c3ce"
+source = "git+https://github.com/cryptuon/solscript?branch=main#ed0e23866c8a73b3a83c1c0ca3621e926d4beb2d"
 dependencies = [
  "miette",
  "pest",
@@ -919,7 +919,7 @@ dependencies = [
 [[package]]
 name = "solscript-typeck"
 version = "0.1.1"
-source = "git+https://github.com/cryptuon/solscript?branch=main#e917c2974073e571df4b0ff9d4a5ff43d704c3ce"
+source = "git+https://github.com/cryptuon/solscript?branch=main#ed0e23866c8a73b3a83c1c0ca3621e926d4beb2d"
 dependencies = [
  "indexmap",
  "miette",
@@ -1056,9 +1056,9 @@ dependencies = [
 
 [[package]]
 name = "tokio"
-version = "1.55.0"
+version = "1.55.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
+checksum = "a24fcb985fb3225094813ef0a31bf46ac93c9cae3c875f0930cf111b55c347ec"
 dependencies = [
  "bytes",
  "libc",
