@@ -201,7 +201,8 @@ solscript new <NAME> [OPTIONS]
 
 With `solscript new demo --template counter --test-runner litesvm`, the CLI also
 compiles the template into a Cargo package in `demo`. Run `cargo build-sbf`
-and then `cargo test` there with Solana platform tools and current stable Rust.
+and then `cargo test` there with Solana platform tools and Rust 1.97.1 or newer
+(LiteSVM 0.18.5 requires it).
 The test loads the compiled program in-process without a validator. After editing
 `src/main.sol`, regenerate with `solscript build src/main.sol --test-runner litesvm -o .`.
 This replaces generated files including `tests/litesvm.rs`.

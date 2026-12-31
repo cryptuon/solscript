@@ -115,7 +115,7 @@ solana-transaction = "4.1"
                 r#"# {} LiteSVM tests
 
 Run `cargo build-sbf && cargo test` here with Solana platform tools and a
-current stable Rust toolchain. The Rust test in `tests/litesvm.rs` loads
+Rust 1.97.1 or newer (LiteSVM 0.18.5 requires it). The Rust test in `tests/litesvm.rs` loads
 `target/deploy/{}.so` in-process without a validator or wallet. Adapt the
 default arguments and call order to your contract's preconditions.
 
