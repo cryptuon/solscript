@@ -258,8 +258,19 @@ impl PackageManager {
 
     /// Remove a package
     pub fn remove_package(&self, name: &str) -> Result<()> {
+        validate_package_name(name)?;
         let pkg_dir = self.packages_dir.join(name);
         if pkg_dir.exists() {
+            // Make sure the resolved path is still inside the packages
+            // directory (e.g. not redirected elsewhere by a symlink).
+            let canonical_root = self.packages_dir.canonicalize().into_diagnostic()?;
+            let canonical_pkg = pkg_dir.canonicalize().into_diagnostic()?;
+            if canonical_pkg == canonical_root || !canonical_pkg.starts_with(&canonical_root) {
+                return Err(miette::miette!(
+                    "Refusing to remove package '{}': path is outside the packages directory",
+                    name
+                ));
+            }
             std::fs::remove_dir_all(&pkg_dir)
                 .into_diagnostic()
                 .wrap_err_with(|| format!("Failed to remove package {}", name))?;
@@ -294,6 +305,20 @@ impl PackageManager {
     pub fn package_source_dir(&self, name: &str) -> PathBuf {
         self.packages_dir.join(name).join("src")
     }
+}
+
+/// Check that a package name is a single plain path component, so it cannot
+/// address anything outside the packages directory.
+fn validate_package_name(name: &str) -> Result<()> {
+    let mut components = Path::new(name).components();
+    let is_single_normal = matches!(
+        (components.next(), components.next()),
+        (Some(std::path::Component::Normal(_)), None)
+    );
+    if name.is_empty() || name.contains(['/', '\\']) || !is_single_normal {
+        return Err(miette::miette!("Invalid package name '{}'", name));
+    }
+    Ok(())
 }
 
 /// Represents installed packages and their locations
@@ -407,4 +432,65 @@ pub fn update_packages(config_path: &Path) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch_dir(tag: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("solscript-pkg-test-{}-{}", tag, std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn remove_package_rejects_names_outside_packages_dir() {
+        let root = scratch_dir("remove-escape");
+        let project = root.join("project");
+        let outside = root.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("keep.txt"), "keep").unwrap();
+
+        let pm = PackageManager::new(project.clone());
+        pm.init().unwrap();
+
+        for name in [
+            "../../../outside",
+            "..",
+            ".",
+            "",
+            "a/b",
+            "a\\b",
+            outside.to_str().unwrap(),
+        ] {
+            assert!(
+                pm.remove_package(name).is_err(),
+                "expected {:?} to be rejected",
+                name
+            );
+        }
+        assert!(outside.join("keep.txt").exists());
+        assert!(project.join(PACKAGES_DIR).exists());
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn remove_package_removes_valid_package() {
+        let root = scratch_dir("remove-valid");
+        let pm = PackageManager::new(root.clone());
+        pm.init().unwrap();
+        let pkg = root.join(PACKAGES_DIR).join("my-pkg");
+        std::fs::create_dir_all(pkg.join("src")).unwrap();
+
+        pm.remove_package("my-pkg").unwrap();
+        assert!(!pkg.exists());
+        // Removing a package that is not installed is not an error.
+        pm.remove_package("my-pkg").unwrap();
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
