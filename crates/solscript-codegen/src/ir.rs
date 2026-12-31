@@ -192,7 +192,6 @@ pub enum SolanaType {
 #[derive(Debug, Clone)]
 pub enum Statement {
     VarDecl {
-        mutable: bool,
         name: String,
         ty: SolanaType,
         value: Option<Expression>,
@@ -574,7 +573,6 @@ impl LoweringContext {
 
 /// Collector for mapping accesses within a function
 struct MappingAccessCollector {
-    updated_locals: std::collections::HashSet<String>,
     accesses: Vec<MappingAccess>,
     counter: usize,
     uses_token_program: bool,
@@ -584,7 +582,6 @@ struct MappingAccessCollector {
 impl MappingAccessCollector {
     fn new() -> Self {
         Self {
-            updated_locals: Default::default(),
             accesses: Vec::new(),
             counter: 0,
             uses_token_program: false,
@@ -1137,17 +1134,11 @@ fn lower_block(
     ctx: &LoweringContext,
     collector: &mut MappingAccessCollector,
 ) -> Result<Vec<Statement>, CodegenError> {
-    let mut statements = block
+    block
         .stmts
         .iter()
         .map(|s| lower_stmt(s, ctx, collector))
-        .collect::<Result<Vec<_>, _>>()?;
-    for stmt in &mut statements {
-        if let Statement::VarDecl { name, mutable, .. } = stmt {
-            *mutable = collector.updated_locals.remove(name);
-        }
-    }
-    Ok(statements)
+        .collect()
 }
 
 fn lower_stmt(
@@ -1157,7 +1148,6 @@ fn lower_stmt(
 ) -> Result<Statement, CodegenError> {
     match stmt {
         ast::Stmt::VarDecl(v) => Ok(Statement::VarDecl {
-            mutable: false,
             name: v.name.name.to_string(),
             ty: lower_type(&v.ty)?,
             value: v
@@ -1260,7 +1250,6 @@ fn lower_for_stmt(
 ) -> Result<Statement, CodegenError> {
     let init = match &f.init {
         Some(ast::ForInit::VarDecl(v)) => Some(Box::new(Statement::VarDecl {
-            mutable: true,
             name: v.name.name.to_string(),
             ty: lower_type(&v.ty)?,
             value: v
@@ -1340,13 +1329,6 @@ fn lower_discarded_expr(
         ast::Expr::Paren(inner) => lower_discarded_expr(inner, ctx, collector),
         ast::Expr::Unary(u) if matches!(u.op, PreInc | PostInc | PreDec | PostDec) => {
             let target = lower_expr(&u.expr, ctx, collector)?;
-            let mut base = &target;
-            while let Expression::Field { expr, .. } | Expression::Index { expr, .. } = base {
-                base = expr;
-            }
-            if let Expression::Var(name) = base {
-                collector.updated_locals.insert(name.clone());
-            }
             let value = Expression::Binary {
                 op: if matches!(u.op, PreInc | PostInc) {
                     BinaryOp::Add

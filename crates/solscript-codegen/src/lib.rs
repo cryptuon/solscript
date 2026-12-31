@@ -813,9 +813,9 @@ mod tests {
 
         let result = parse_and_generate(source).unwrap();
 
-        assert!(result.lib_rs.contains("let temp1"));
-        assert!(result.lib_rs.contains("let temp2"));
-        assert!(result.lib_rs.contains("let sum"));
+        assert!(result.lib_rs.contains("let mut temp1"));
+        assert!(result.lib_rs.contains("let mut temp2"));
+        assert!(result.lib_rs.contains("let mut sum"));
     }
 
     #[test]
@@ -1522,12 +1522,12 @@ mod tests {
         let result = parse_and_generate(source).unwrap();
         let all = format!("{}\n{}", result.lib_rs, result.instructions_rs);
         assert!(
-            all.contains("let x: u64 = 5;"),
+            all.contains("let mut x: u64 = 5;"),
             "expected unsuffixed u64 literal, got:\n{}",
             all
         );
         assert!(
-            all.contains("let y: u128 = 5;"),
+            all.contains("let mut y: u128 = 5;"),
             "expected unsuffixed u128 literal, got:\n{}",
             all
         );
