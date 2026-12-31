@@ -101,7 +101,7 @@ SolScript turns this into an Anchor program: `balanceOf` becomes a PDA per addre
 
 ### Solidity feature coverage
 
-"Works" means the parser, type checker and Anchor code generator handle the construct and unit tests assert on the generated Rust. On-chain behaviour is not yet tested in CI ([#5](https://github.com/cryptuon/solscript/issues/5)); the full, tested matrix is tracked in [#6](https://github.com/cryptuon/solscript/issues/6) and [#50](https://github.com/cryptuon/solscript/issues/50).
+SolScript tracks **Solidity 0.9.0** for the subset it accepts ([#99](https://github.com/cryptuon/solscript/pull/99), [grammar reference](documentation/docs/reference/grammar.md#solidity-compatibility)). "Works" means the parser, type checker and Anchor code generator handle the construct and unit tests assert on the generated Rust. On-chain behaviour is not yet tested in CI ([#5](https://github.com/cryptuon/solscript/issues/5)); the full, tested matrix is tracked in [#6](https://github.com/cryptuon/solscript/issues/6) and [#50](https://github.com/cryptuon/solscript/issues/50).
 
 | Solidity construct | Status | Link |
 |---|---|---|
@@ -117,16 +117,16 @@ SolScript turns this into an Anchor program: `balanceOf` becomes a PDA per addre
 | Modifiers | 🚧 stacked modifiers and modifier arguments are wrong | [#20](https://github.com/cryptuon/solscript/issues/20) |
 | Inheritance | 🚧 base constructors and grandparents ignored | [#25](https://github.com/cryptuon/solscript/issues/25) |
 | `x++` / `--x` | 🚧 miscompiled | [#18](https://github.com/cryptuon/solscript/issues/18) |
-| `**` operator | 🚧 miscompiled | [#17](https://github.com/cryptuon/solscript/issues/17) |
+| `**` operator | ✅ works | checked exponentiation; overflow reverts: [#84](https://github.com/cryptuon/solscript/pull/84) (fixed [#17](https://github.com/cryptuon/solscript/issues/17)). The `--llvm` backend rejects it |
 | Integer literal types and units (`1 days`) | 🚧 | [#22](https://github.com/cryptuon/solscript/issues/22), [#21](https://github.com/cryptuon/solscript/issues/21) |
-| Address literals | 🚧 compile to the zero key | [#23](https://github.com/cryptuon/solscript/issues/23) |
+| EVM address literals (`0x` + 40 hex digits) | 🚧 rejected with an "unsupported feature" error; there is no Solana-key literal syntax yet. Pass addresses as parameters | [#86](https://github.com/cryptuon/solscript/pull/86) (fixed [#23](https://github.com/cryptuon/solscript/issues/23)) |
 | `msg.value` | 🚧 compiles to `0`; use wrapped SOL or an explicit transfer | [#3](https://github.com/cryptuon/solscript/issues/3) |
 | Multiple return values, tuples | 🚧 "unsupported feature" error | [#35](https://github.com/cryptuon/solscript/issues/35) |
 | `constant` / `immutable` | 🚧 | [#32](https://github.com/cryptuon/solscript/issues/32) |
 | `break`, `continue`, `do ... while` | 🚧 | [#30](https://github.com/cryptuon/solscript/issues/30) |
 | `unchecked` blocks | 🚧 | [#33](https://github.com/cryptuon/solscript/issues/33) |
-| `virtual` / `override` | 🚧 | [#31](https://github.com/cryptuon/solscript/issues/31) |
-| `pragma solidity` | 🚧 | [#27](https://github.com/cryptuon/solscript/issues/27) |
+| `virtual` / `override` | 🚧 on functions, parsed as unknown modifiers; `virtual` on modifiers is a type error, as in Solidity 0.9 | [#31](https://github.com/cryptuon/solscript/issues/31), [#99](https://github.com/cryptuon/solscript/pull/99) |
+| `pragma solidity` | 🚧 version ranges accepted and checked against Solidity 0.9.0 (warning if a range excludes it); other pragmas such as `pragma abicoder` are still parse errors | [#99](https://github.com/cryptuon/solscript/pull/99), [#27](https://github.com/cryptuon/solscript/issues/27) |
 | `keccak256` / `sha256` | 📋 planned | [#36](https://github.com/cryptuon/solscript/issues/36) |
 | `abi.encode` / `abi.encodePacked` | 📋 planned | [#37](https://github.com/cryptuon/solscript/issues/37) |
 | `receive`, `fallback`, `payable` | 📋 planned | [#34](https://github.com/cryptuon/solscript/issues/34) |
