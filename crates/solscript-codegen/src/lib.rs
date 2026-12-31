@@ -676,6 +676,33 @@ mod tests {
     }
 
     #[test]
+    fn test_require_message_inside_do_while() {
+        let result = parse_and_generate(
+            r#"
+            contract Loops {
+                uint64 public n;
+                function f() public {
+                    do { require(n < 10, "too many"); n += 1; } while (n < 3);
+                }
+            }
+        "#,
+        )
+        .unwrap();
+        assert!(result.error_rs.contains("#[msg(\"too many\")]"));
+        assert!(result.lib_rs.contains("CustomError::Require0"));
+    }
+
+    #[test]
+    fn test_selfdestruct_inside_do_while() {
+        let program = solscript_parser::parse(
+            "contract K { function f(address to) public { do { selfdestruct(to); } while (false); } }",
+        )
+        .unwrap();
+        let ir = lower_to_ir(&program).unwrap();
+        assert!(ir[0].instructions.iter().any(|i| i.closes_state), "{ir:?}");
+    }
+
+    #[test]
     fn test_nested_loop_control() {
         let rust = parse_and_generate(
             "contract C { function f() public {

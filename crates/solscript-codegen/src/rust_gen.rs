@@ -46,6 +46,7 @@ impl AnchorErrors {
     fn collect(&mut self, statements: &[Statement], next: &mut usize) {
         for stmt in statements {
             match stmt {
+                Statement::DoWhile { body, .. } => self.collect(body, next),
                 Statement::Require {
                     message: Some(message),
                     ..
