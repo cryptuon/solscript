@@ -384,6 +384,27 @@ mod tests {
     }
 
     #[test]
+    fn test_base_constructor_require_message() {
+        let result = parse_and_generate(
+            r#"
+            contract Base {
+                uint64 public limit;
+                constructor() { require(limit == 0, "base already set"); limit = 5; }
+            }
+            contract Child is Base {
+                constructor() { require(limit == 5, "base ran first"); }
+            }
+        "#,
+        )
+        .unwrap();
+        assert!(result.error_rs.contains("#[msg(\"base already set\")]"));
+        assert!(result.error_rs.contains("#[msg(\"base ran first\")]"));
+        let base = result.lib_rs.find("ctx.accounts.state.limit == 0").unwrap();
+        let child = result.lib_rs.find("ctx.accounts.state.limit == 5").unwrap();
+        assert!(base < child);
+    }
+
+    #[test]
     fn test_custom_error_arguments() {
         let result = parse_and_generate(
             r#"

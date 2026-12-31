@@ -73,9 +73,9 @@ impl AnchorErrors {
                         self.collect(body, next);
                     }
                 }
-                Statement::While { body, .. } | Statement::For { body, .. } => {
-                    self.collect(body, next)
-                }
+                Statement::Block(body)
+                | Statement::While { body, .. }
+                | Statement::For { body, .. } => self.collect(body, next),
                 _ => {}
             }
         }
