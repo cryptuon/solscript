@@ -62,6 +62,7 @@ contract Counter {
 - State variables live in one state account; each `mapping` becomes a PDA per key (`init_if_needed`). `constructor` becomes the `initialize` instruction.
 - `uint256` and `uint` map to `u128`, `int256` to `i128`, `address` to `Pubkey`. Values above 2^128 - 1 do not fit (issue #49).
 - Anchor uses checked exponentiation for `a ** b`. The instruction fails if the exponent does not fit in `u32` or the result overflows the base type. The LLVM backend rejects `**`.
+- Distinct `require` and `revert` messages get separate Anchor error codes. Custom error arguments appear in public transaction logs, so avoid sensitive values.
 - `msg.sender` is the transaction signer; `block.timestamp` comes from the Clock sysvar.
 - Start from a template: `solscript new <name> --list` shows them. Only `simple` and `counter` get through `solscript build` unchanged today; the others use constructs below that do not compile yet (issue #45).
 
@@ -82,7 +83,6 @@ These generate Rust without an error, so check for them yourself. Do not write t
 - `msg.value` compiles to `0` (issue #3). SolScript cannot receive SOL with a call; use an explicit transfer or wrapped SOL.
 - Integer literals are always emitted as `u128` (issue #22). Comparing or assigning a literal to a `uint64` (or any non-128-bit integer) generates Rust that fails `cargo check` with "mismatched types". Until that is fixed, use `uint256`/`uint128` for integers that meet literals.
 - Arithmetic other than `**` wraps instead of reverting: overflow checks are off in the generated `Cargo.toml` (issue #19). Add explicit `require` checks where overflow or underflow matters.
-- Distinct `require` and `revert` messages get separate Anchor error codes. Custom error arguments appear in public transaction logs, so avoid sensitive values.
 - Early `return` inside `if`/`while` generates `Ok(x)` without `return` (issue #24).
 - Stacked modifiers run the body once per modifier, and modifier arguments are not bound (issue #20). Use at most one modifier with no arguments per function.
 - Inheritance: base constructors never run, grandparents are ignored, overloads are dropped (issue #25). Prefer one flat contract.
