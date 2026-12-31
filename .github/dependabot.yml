@@ -25,6 +25,19 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # TypeScript 7 breaks vue-tsc 3 (no typescript/lib/tsc export) and is
+      # outside the typescript-eslint 8 peer range. Bump by hand once both support it.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Majors of these change playground runtime behaviour (deploy flow, store,
+      # routing). Bump by hand after a browser smoke test of compile and deploy.
+      - dependency-name: "@solana/web3.js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "pinia"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "vue-router"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directories: ["/", "/playground"]

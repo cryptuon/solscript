@@ -18,10 +18,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'monaco-editor': ['monaco-editor'],
-          'solana': ['@solana/web3.js'],
-        }
+        // Vite 8 (Rolldown) accepts only the function form of manualChunks.
+        manualChunks(id: string) {
+          if (id.includes('/node_modules/monaco-editor/')) return 'monaco-editor'
+          if (id.includes('/node_modules/@solana/web3.js/')) return 'solana'
+        },
       }
     }
   }
