@@ -439,14 +439,14 @@ fn {}({}) -> {} {{
                 let ty_str = self.type_to_rust(ty);
                 match value {
                     Some(expr) => Ok(format!(
-                        "{}let {}: {} = {};\n",
+                        "{}let mut {}: {} = {};\n",
                         ind,
                         name,
                         ty_str,
                         self.generate_expression(expr)?
                     )),
                     None => Ok(format!(
-                        "{}let {}: {} = Default::default();\n",
+                        "{}let mut {}: {} = Default::default();\n",
                         ind, name, ty_str
                     )),
                 }
@@ -1060,6 +1060,7 @@ fn {}({}) -> {} {{
         match lit {
             Literal::Bool(b) => Ok(b.to_string()),
             Literal::Int(n) => Ok(n.to_string()),
+            Literal::InferredInt(n) => Ok(n.to_string()),
             Literal::Uint(n) => Ok(n.to_string()),
             Literal::String(s) => Ok(format!("\"{}\"", s.replace('\"', "\\\""))),
             Literal::Pubkey(_) => Err(CodegenError::UnsupportedFeature(
