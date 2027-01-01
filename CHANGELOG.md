@@ -18,8 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   marked experimental and `solscript fmt` as check-only.
 - MSRV set to Rust 1.85; `Cargo.lock` is committed.
 - Solana CLI install hints point at the Anza installer.
-- The CLI docs example depends on `spl-token` 9.0.0 from crates.io instead of the
-  archived solana-program-library git repository (#10).
+- The CLI docs example depends on `spl-token` 8 from crates.io, the version
+  `anchor-spl` 0.32 uses, instead of the archived solana-program-library git
+  repository (#10).
+
+
 
 
 
