@@ -349,7 +349,7 @@ output_dir = "./target"
 optimization = 2
 
 [dependencies]
-spl-token = { git = "https://github.com/solana-labs/solana-program-library", branch = "master" }
+spl-token = "9.0.0"
 ```
 
 ---
