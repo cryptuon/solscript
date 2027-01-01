@@ -349,7 +349,7 @@ output_dir = "./target"
 optimization = 2
 
 [dependencies]
-spl-token = "9.0.0"
+spl-token = "8"
 ```
 
 ---
